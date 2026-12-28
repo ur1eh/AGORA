@@ -13,7 +13,7 @@ Plataforma web de compraventa de productos nuevos y usados que conecta a persona
 ## Qué incluye
 
 - Publicaciones con fotos, precio, categoría y ubicación.
-- Chat y perfiles de usuario.
+- Chat privado en tiempo real y perfiles de usuario.
 - Panel de administración para aprobar usuarios y publicaciones.
 - Recuperación de contraseña por correo.
 
@@ -58,7 +58,13 @@ GMAIL_APP_PASSWORD=tu-contraseña-de-aplicación
 - Esquema de la base de datos y datos de ejemplo incluidos.
 - Vuelven a funcionar el inicio de sesión, los comentarios, los borradores y la actividad del panel.
 - El buscador encuentra publicaciones y vendedores.
-- Fuera del repositorio las dependencias y las credenciales.
+- Seguridad: sesiones en el servidor, contraseñas cifradas con scrypt y permisos por rol en cada ruta.
+- El chat es privado y guarda el historial; antes cada mensaje llegaba a todos.
+- Fuera del repositorio las dependencias, las credenciales y las fotos personales.
+
+## Pruebas
+
+Con el servidor encendido y los datos de ejemplo cargados, `npm test` (dentro de `Login`) comprueba los permisos, las sesiones y la privacidad del chat.
 
 ## Créditos
 

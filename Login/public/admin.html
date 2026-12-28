@@ -10,7 +10,7 @@
 <body>
     <header class="barra barra-panel">
         <div class="marca"><img src="icons/logo.png" alt="">ÁGORA</div>
-        <a href="index.html" onclick="cerrarSesion()" class="btn btn-suave">Cerrar sesión</a>
+        <button onclick="cerrarSesion()" class="btn btn-suave">Cerrar sesión</button>
     </header>
 
     <main class="panel">
@@ -72,10 +72,13 @@
         </div>
     </div>
 
+    <script src="comun.js"></script>
     <script>
         // ==========================================
         // 🚀 SISTEMA DE MODAL GLOBAL REUTILIZABLE
         // ==========================================
+        if (localStorage.getItem('userRole') !== 'admin_server') window.location.replace('/index.html');
+
         let modalGlobalConfig = { tipo: 'alert', callback: null };
 
         function mostrarModal(tipo, titulo, mensaje, icono, callback = null) {
@@ -155,10 +158,6 @@
             }
         }
 
-        function cerrarSesion() {
-            localStorage.clear();
-        }
-
         // ==========================================
         // CARGA DE CUENTAS Y PUBLICACIONES PENDIENTES
         // ==========================================
@@ -178,7 +177,7 @@
                 } else {
                     contenedor.innerHTML = pendientes.map(user => `
                         <div class="card-aprobacion">
-                            <div><strong>${user.nombre}</strong><small>${user.correo}</small></div>
+                            <div><strong>${esc(user.nombre)}</strong><small>${esc(user.correo)}</small></div>
                             <div class="card-botones">
                                 <button class="btn btn-suave" onclick="gestionarCuenta(${user.id}, 'rechazado')">Rechazar</button>
                                 <button class="btn btn-azul" onclick="gestionarCuenta(${user.id}, 'aprobado')">Aprobar</button>
@@ -196,7 +195,7 @@
                 } else {
                     contenedorPosts.innerHTML = arrayPublicacionesPendientes.map(post => `
                         <div class="card-aprobacion">
-                            <div><strong>${post.titulo || 'Sin título'}</strong><small>${post.autor} · $${Number(post.precio).toLocaleString('en-US')}</small></div>
+                            <div><strong>${esc(post.titulo || 'Sin título')}</strong><small>${esc(post.autor)} · $${Number(post.precio).toLocaleString('en-US')}</small></div>
                             <div class="card-botones">
                                 <button class="btn btn-suave" onclick="abrirPreview(${post.id})">Ver</button>
                                 <button class="btn btn-suave" onclick="gestionarPublicacion(${post.id}, 'rechazado')">Rechazar</button>
@@ -216,9 +215,9 @@
                     contenedorBorrados.innerHTML = arrayBorradosPendientes.map(solicitud => `
                         <div class="card-aprobacion">
                             <div>
-                                <strong>${solicitud.titulo || 'Sin título'}</strong>
-                                <small>De ${solicitud.autor}. La pidió ${solicitud.mod_solicitante || 'un moderador'}.</small>
-                                <blockquote>${solicitud.motivo_borrado || 'Sin motivo especificado'}</blockquote>
+                                <strong>${esc(solicitud.titulo || 'Sin título')}</strong>
+                                <small>De ${esc(solicitud.autor)}. La pidió ${esc(solicitud.mod_solicitante || 'un moderador')}.</small>
+                                <blockquote>${esc(solicitud.motivo_borrado || 'Sin motivo especificado')}</blockquote>
                             </div>
                             <div class="card-botones">
                                 <button class="btn btn-suave" onclick="abrirPreviewBorrado(${solicitud.id})">Ver</button>
@@ -418,8 +417,8 @@
                 return `
                 <div class="log-row ${clasePeligro}">
                     <span class="log-time">${l.fecha.split(',')[1] || l.fecha}</span>
-                    <span class="log-user">${l.usuario} <span class="log-badge">${l.rol}</span></span>
-                    <span class="log-desc"><strong>${l.accion}:</strong> ${l.detalles}</span>
+                    <span class="log-user">${esc(l.usuario)} <span class="log-badge">${esc(l.rol)}</span></span>
+                    <span class="log-desc"><strong>${esc(l.accion)}:</strong> ${esc(l.detalles)}</span>
                 </div>
                 `;
             }).join('');

@@ -36,7 +36,7 @@
                 <a href="#" id="forgot-password" class="enlace olvide">¿Olvidaste tu contraseña?</a>
                 <button type="submit" class="btn btn-principal btn-ancho">Iniciar sesión</button>
                 <p class="account">¿No tienes una cuenta? <a href="#" id="sign-up" class="enlace">Regístrate</a></p>
-                <button type="button" id="btn-visitante" class="btn btn-suave btn-ancho" onclick="localStorage.clear(); window.location.href='/publicaciones.html';">Entrar como visitante</button>
+                <button type="button" id="btn-visitante" class="btn btn-suave btn-ancho" onclick="cerrarSesion('/publicaciones.html')">Entrar como visitante</button>
             </form>
 
             <form class="register" id="register-form">
@@ -92,6 +92,7 @@
         </div>
     </div>
 
+    <script src="comun.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

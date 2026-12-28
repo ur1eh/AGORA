@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // --- 1. CARGAR DATOS DEL USUARIO ---
 async function cargarDatosPerfil() {
     try {
-        const response = await fetch(`/api/perfil/${nombrePerfil}`);
+        const response = await fetch(`/api/perfil/${encodeURIComponent(nombrePerfil)}`);
         if (!response.ok) throw new Error("Usuario no encontrado");
         
         const usuario = await response.json();
@@ -183,7 +183,6 @@ async function guardarCambiosPerfil() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                nombre: nombrePerfil, 
                 nuevoNombre: nuevoNombre, 
                 bio: nuevaBio,
                 estado: nuevoEstado,
@@ -192,13 +191,11 @@ async function guardarCambiosPerfil() {
         });
 
         if (!responseTexto.ok) {
-            const errorData = await responseTexto.text(); 
-            throw new Error(`Error en textos: ${errorData}`);
+            throw new Error((await responseTexto.json()).message);
         }
         if (archivoFotoFisico) {
             const formData = new FormData();
             formData.append('fotoPerfil', archivoFotoFisico);
-            formData.append('nombreUsuario', nombrePerfil); 
 
             const responseFoto = await fetch('/api/actualizar-foto-perfil', {
                 method: 'POST',
@@ -239,7 +236,7 @@ async function guardarCambiosPerfil() {
 
     } catch (error) {
         console.error("Detalle del error:", error);
-        alert("Hubo un error al guardar los cambios. Revisa la consola para más detalles.");
+        alert(error.message || "No se pudieron guardar los cambios.");
     }
 }
 
@@ -250,14 +247,14 @@ let imagenesActualesPerfil = [];
 // --- 4. CARGAR LAS PUBLICACIONES DEL USUARIO Y MANEJO DE MODAL ---
 async function cargarPublicacionesUsuario() {
     try {
-        const response = await fetch(`/api/publicaciones/usuario/${nombrePerfil}`);
+        const response = await fetch(`/api/publicaciones/usuario/${encodeURIComponent(nombrePerfil)}`);
         const posts = await response.json();
         
         const contenedor = document.getElementById('contenedor-publicaciones-perfil');
         contenedor.innerHTML = ""; 
 
         if (posts.length === 0) {
-            contenedor.innerHTML = `<p class="vacio">${nombrePerfil} aún no tiene publicaciones.</p>`;
+            contenedor.innerHTML = `<p class="vacio">${esc(nombrePerfil)} aún no tiene publicaciones.</p>`;
             return;
         }
 
@@ -273,12 +270,12 @@ async function cargarPublicacionesUsuario() {
             const card = document.createElement('article');
             card.className = 'card-producto';
             card.innerHTML = `
-                <button class="card-img-container" aria-label="Ver ${titulo}">
-                    <img src="${imagenPrincipal}" alt="" class="card-img-top" loading="lazy">
+                <button class="card-img-container" aria-label="Ver ${esc(titulo)}">
+                    <img src="${esc(imagenPrincipal)}" alt="" class="card-img-top" loading="lazy">
                 </button>
                 <div class="card-body">
                     <span class="card-precio">${precio}</span>
-                    <h3 class="card-titulo">${titulo}</h3>
+                    <h3 class="card-titulo">${esc(titulo)}</h3>
                     <span class="card-lugar">${obtenerTiempoTranscurrido(post.fecha_publicacion)}</span>
                 </div>
             `;
@@ -346,12 +343,12 @@ function renderizarSidebarPerfil(post) {
     let htmlInfoPost = `
         <div class="ficha">
             <div class="ficha-autor">
-                <span class="inicial">${nombreAutor[0]}</span>
-                <div><strong>${nombreAutor}</strong><small>${tiempoPost}</small></div>
+                <span class="inicial">${esc(nombreAutor[0])}</span>
+                <div><strong>${esc(nombreAutor)}</strong><small>${tiempoPost}</small></div>
             </div>
             ${post.precio ? `<span class="card-precio">$${Number(post.precio).toLocaleString('en-US')}</span>` : ''}
-            ${post.titulo ? `<h3>${post.titulo}</h3>` : ''}
-            <p>${post.texto}</p>
+            ${post.titulo ? `<h3>${esc(post.titulo)}</h3>` : ''}
+            <p>${esc(post.texto)}</p>
         </div>
     `;
     sidebarDiv.innerHTML += htmlInfoPost;
@@ -373,11 +370,11 @@ function renderizarSidebarPerfil(post) {
             contenedorInternoComentarios.innerHTML += `
                 <div class="comentario">
                     <div class="comentario-cabeza">
-                        <span class="inicial">${c.autor[0]}</span>
-                        <strong>${c.autor}</strong>
+                        <span class="inicial">${esc(c.autor[0])}</span>
+                        <strong>${esc(c.autor)}</strong>
                         <small>${tiempoComentario}</small>
                     </div>
-                    <p>${c.texto}</p>
+                    <p>${esc(c.texto)}</p>
                 </div>
             `;
         });

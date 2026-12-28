@@ -116,12 +116,9 @@ const obtenerNombreUsuario = () => localStorage.getItem('nombreUsuario') || "Usu
 const obtenerRol = () => localStorage.getItem('userRole') || "user";
 
 async function reportarPresencia() {
+    if (esVisitante()) return;
     try {
-        await fetch('/track-online', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ nombre: obtenerNombreUsuario() })
-        });
+        await fetch('/track-online', { method: 'POST' });
     } catch (e) {} 
 }
 setInterval(reportarPresencia, 10000);
@@ -154,8 +151,8 @@ const AgoraModals = {
         overlay.className = 'agora-modal-overlay';
         overlay.innerHTML = `
             <div class="caja">
-                <h3>${titulo}</h3>
-                <input type="text" id="agora-modal-input" value="${valorActual}" autocomplete="off" />
+                <h3>${esc(titulo)}</h3>
+                <input type="text" id="agora-modal-input" value="${esc(valorActual)}" autocomplete="off" />
                 <div class="acciones">
                     <button class="btn btn-suave" onclick="this.closest('.agora-modal-overlay').remove()">Cancelar</button>
                     <button class="btn btn-azul" id="agora-modal-save">Guardar</button>
@@ -178,8 +175,8 @@ const AgoraModals = {
         overlay.className = 'agora-modal-overlay';
         overlay.innerHTML = `
             <div class="caja">
-                <h3>${titulo}</h3>
-                <p>${mensaje}</p>
+                <h3>${esc(titulo)}</h3>
+                <p>${esc(mensaje)}</p>
                 <div class="acciones">
                     <button class="btn btn-suave" onclick="this.closest('.agora-modal-overlay').remove()">Cancelar</button>
                     <button class="btn btn-peligro" id="agora-modal-delete">${textoBoton}</button>
@@ -262,6 +259,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.location.href = 'perfil.html';
             });
         }
+
+        document.getElementById('ver-mis-chats')?.addEventListener('click', () => { window.location.href = 'chat.html'; });
 
         // 4. Acción del botón "Cerrar Sesión"
         const btnCerrarSesion = document.getElementById('cerrar-sesion');
@@ -445,9 +444,6 @@ if (btnPublish) {
         formData.append('condicion', valores['postCondicion']); 
         
         formData.append('texto', valores['postContent']);
-        formData.append('estado_venta', 'disponible'); 
-        formData.append('autor', obtenerNombreUsuario());
-        formData.append('rol', obtenerRol());
         
         archivosSeleccionados.forEach(file => formData.append('imagenes', file));
         
@@ -551,7 +547,7 @@ function renderizarPostsEnMuro() {
                         ${estadoActual !== 'en trato' ? `<button onclick="cambiarEstado(${post.id}, 'en trato')">Marcar en trato</button>` : ''}
                         ${estadoActual !== 'vendido' ? `<button onclick="cambiarEstado(${post.id}, 'vendido')">Marcar vendido</button>` : ''}
                     ` : ''}
-                    <button class="menu-borrar" onclick="borrarPost(${post.id}, '${post.autor}')">Borrar</button>
+                    <button class="menu-borrar" onclick="borrarPost(${post.id})">Borrar</button>
                 </div>
             </div>`;
         }
@@ -580,22 +576,22 @@ function renderizarPostsEnMuro() {
         // --- 4. INSERTAR TARJETA ---
         postsDiv.innerHTML += `
             <article class="card-producto ${estadoActual === 'vendido' ? 'card-vendido' : ''}" id="post-${post.id}">
-                <button class="card-img-container" onclick="abrirVisor(${post.id}, 0)" aria-label="Ver ${post.titulo || 'publicación'}">
-                    <img src="${urlImagenPrincipal}" alt="" class="card-img-top" loading="lazy">
+                <button class="card-img-container" onclick="abrirVisor(${post.id}, 0)" aria-label="Ver ${esc(post.titulo || 'publicación')}">
+                    <img src="${esc(urlImagenPrincipal)}" alt="" class="card-img-top" loading="lazy">
                     <span class="badge ${claseEstado}">${textoEstado}</span>
                     ${indicadorGaleria}
                 </button>
                 ${menuHtml}
                 <div class="card-body">
                     ${post.precio ? `<span class="card-precio">$${precioFormateado}</span>` : ''}
-                    ${post.titulo ? `<h3 class="card-titulo" title="${post.titulo}">${post.titulo}</h3>` : ''}
-                    <span class="card-lugar">${post.municipio ? `${post.municipio} · ` : ''}${tiempoPost}</span>
+                    ${post.titulo ? `<h3 class="card-titulo" title="${esc(post.titulo)}">${esc(post.titulo)}</h3>` : ''}
+                    <span class="card-lugar">${post.municipio ? `${esc(post.municipio)} · ` : ''}${tiempoPost}</span>
                     <div class="card-etiquetas">
-                        ${post.categoria ? `<span class="tag-condicion">${post.categoria}</span>` : ''}
-                        ${post.condicion ? `<span class="tag-condicion">${post.condicion}</span>` : ''}
+                        ${post.categoria ? `<span class="tag-condicion">${esc(post.categoria)}</span>` : ''}
+                        ${post.condicion ? `<span class="tag-condicion">${esc(post.condicion)}</span>` : ''}
                     </div>
                     <div class="card-pie">
-                        <button class="vendedor-nombre" onclick="verPerfil('${post.autor}')"><span class="inicial">${post.autor[0]}</span>${post.autor} ${badgeModPost}</button>
+                        <button class="vendedor-nombre" data-nombre="${esc(post.autor)}" onclick="verPerfil(this.dataset.nombre)"><span class="inicial">${esc(post.autor[0])}</span>${esc(post.autor)} ${badgeModPost}</button>
                         <button class="btn-comentarios" onclick="abrirVisor(${post.id}, 0)">${numComentarios ? `${numComentarios} comentario${numComentarios > 1 ? 's' : ''}` : 'Comentar'}</button>
                     </div>
                 </div>
@@ -636,7 +632,8 @@ window.cambiarEstado = async (postId, nuevoEstado) => {
 // ==========================================
 let postIdSeleccionadoParaBorrar = null;
 
-window.borrarPost = async (postId, autorPost) => {
+window.borrarPost = async (postId) => {
+    const autorPost = postsCargados.find(p => p.id === postId)?.autor;
     const rolActual = obtenerRol();
     const usuarioLogueado = localStorage.getItem("nombreUsuario"); 
 
@@ -654,7 +651,7 @@ window.borrarPost = async (postId, autorPost) => {
             await fetch('/borrar-post', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ postId: postId, role: rolActual, nombreUsuario: usuarioLogueado })
+                body: JSON.stringify({ postId })
             });
             cargarPosts();
         });
@@ -680,19 +677,17 @@ window.confirmarReporteMod = async () => {
     if (motivo === "") { alert("Debes escribir un motivo obligatorio."); return; }
     if (motivo.length > 500) { alert("El motivo es muy largo."); return; }
 
-    const rolActual = obtenerRol();
-    const usuarioLogueado = localStorage.getItem("nombreUsuario");
-
     try {
-        await fetch('/borrar-post', {
+        const res = await fetch('/borrar-post', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
-                postId: postIdSeleccionadoParaBorrar, role: rolActual,
-                nombreUsuario: usuarioLogueado, motivo: motivo 
+                postId: postIdSeleccionadoParaBorrar, motivo
             })
         });
         
+        if (!res.ok) throw new Error((await res.json()).message);
+
         // Ocultamos el reporte y MOSTRAMOS EL ÉXITO
         document.getElementById('modalReporteMod').classList.add('hidden');
         document.getElementById('modalExitoMod').classList.remove('hidden');
@@ -778,12 +773,12 @@ function actualizarVistaModal(post) {
     let htmlInfoPost = `
         <div class="ficha">
             <div class="ficha-autor">
-                <span class="inicial">${post.autor[0]}</span>
-                <div><strong>${post.autor} ${badgeModPost}</strong><small>${tiempoPost}</small></div>
+                <span class="inicial">${esc(post.autor[0])}</span>
+                <div><strong>${esc(post.autor)} ${badgeModPost}</strong><small>${tiempoPost}</small></div>
             </div>
             ${post.precio ? `<span class="card-precio">$${Number(post.precio).toLocaleString('en-US')}</span>` : ''}
-            ${post.titulo ? `<h3>${post.titulo}</h3>` : ''}
-            <p>${post.texto}</p>
+            ${post.titulo ? `<h3>${esc(post.titulo)}</h3>` : ''}
+            <p>${esc(post.texto)}</p>
         </div>
     `;
     sidebarDiv.innerHTML += htmlInfoPost;
@@ -820,7 +815,7 @@ function actualizarVistaModal(post) {
                     <div class="comentario-menu">
                         <button onclick="toggleMenuComentario(${index})" aria-label="Opciones del comentario">⋮</button>
                         <div id="menu-comentario-${index}" class="menu-dropdown">
-                            ${esMio ? `<button onclick="editarComentario(${post.id}, ${c.id}, '${c.texto.replace(/'/g, "\\'")}')">Editar</button>` : ''}
+                            ${esMio ? `<button onclick="editarComentario(${post.id}, ${c.id})">Editar</button>` : ''}
                             <button class="menu-borrar" onclick="borrarComentario(${post.id}, ${c.id})">Borrar</button>
                         </div>
                     </div>
@@ -831,12 +826,12 @@ function actualizarVistaModal(post) {
             contenedorInternoComentarios.innerHTML += `
                 <div class="comentario">
                     <div class="comentario-cabeza">
-                        <span class="inicial">${c.autor[0]}</span>
-                        <strong>${c.autor} ${badgeModComentario}</strong>
+                        <span class="inicial">${esc(c.autor[0])}</span>
+                        <strong>${esc(c.autor)} ${badgeModComentario}</strong>
                         <small>${tiempoComentario}</small>
                         ${htmlAcciones}
                     </div>
-                    <p>${c.texto}</p>
+                    <p>${esc(c.texto)}</p>
                 </div>
             `;
         });
@@ -905,8 +900,6 @@ document.getElementById('fb-comment-btn')?.addEventListener('click', async () =>
 
     const input = document.getElementById('fb-comment-input');
     const texto = input.value.trim();
-    // 🔥 Recuperamos el ID del localStorage
-    const idUsuario = localStorage.getItem('userId'); 
 
     if (!texto || !currentPostIdVisor) return;
 
@@ -916,10 +909,7 @@ document.getElementById('fb-comment-btn')?.addEventListener('click', async () =>
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 postId: currentPostIdVisor,
-                textoComentario: texto,
-                id_usuario: idUsuario, // 🔥 Se lo enviamos a MySQL para que no dé error
-                autor: obtenerNombreUsuario(), // Mantenemos este por si tu backend lo necesita
-                fecha: new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })
+                textoComentario: texto
             })
         });
 
@@ -933,7 +923,6 @@ document.getElementById('fb-comment-btn')?.addEventListener('click', async () =>
 });
 
 window.borrarComentario = (postId, idComentario) => { // ⬅️ CAMBIO: Ahora pedimos idComentario
-    const idUsuario = localStorage.getItem('userId');
     const idPostNumerico = parseInt(postId, 10);
 
     AgoraModals.confirm("Borrar comentario", "¿Seguro que deseas borrar este comentario? Esta acción no se puede deshacer.", "Borrar", async () => {
@@ -943,8 +932,7 @@ window.borrarComentario = (postId, idComentario) => { // ⬅️ CAMBIO: Ahora pe
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
                     postId: idPostNumerico, 
-                    idComentario: idComentario, // ✅ CAMBIO: Ahora enviamos el ID real que el backend pide
-                    id_usuario: idUsuario 
+                    idComentario: idComentario
                 })
             });
             
@@ -970,8 +958,8 @@ window.borrarComentario = (postId, idComentario) => { // ⬅️ CAMBIO: Ahora pe
     });
 };
 
-window.editarComentario = (postId, idComentario, textoViejo) => { // ⬅️ CAMBIO: Recibe idComentario
-    const idUsuario = localStorage.getItem('userId');
+window.editarComentario = (postId, idComentario) => {
+    const textoViejo = postsCargados.find(p => p.id === postId).comentarios.find(c => c.id === idComentario).texto;
     const idPostNumerico = parseInt(postId, 10);
 
     AgoraModals.prompt("Edita tu comentario:", textoViejo, async (nuevoTexto) => {
@@ -984,8 +972,7 @@ window.editarComentario = (postId, idComentario, textoViejo) => { // ⬅️ CAMB
                 body: JSON.stringify({ 
                     postId: idPostNumerico, 
                     idComentario: idComentario, // ✅ CAMBIO: Enviamos la variable correcta
-                    nuevoTexto: nuevoTexto.trim(),
-                    id_usuario: idUsuario 
+                    nuevoTexto: nuevoTexto.trim()
                 })
             });
             
@@ -1111,7 +1098,7 @@ function renderizarImagenesExistentes() {
         const div = document.createElement('div');
         div.className = "miniatura";
         div.innerHTML = `
-            <img src="${url}" alt="">
+            <img src="${esc(url)}" alt="">
             <button type="button" onclick="eliminarImagenExistente(${index})" aria-label="Quitar foto">×</button>
         `;
         previewExistentes.appendChild(div);
@@ -1219,8 +1206,6 @@ document.getElementById('btn-guardar-edicion')?.addEventListener('click', async 
     formData.append('estado', editPostEstadoLocalidad.value);
     formData.append('municipio', editPostMunicipio.value);
 
-    if (typeof obtenerNombreUsuario === 'function') formData.append('nombreUsuario', obtenerNombreUsuario());
-    if (typeof obtenerRol === 'function') formData.append('role', obtenerRol());
 
     imagenesQueSeQuedan.forEach(url => formData.append('imagenesRestantes', url));
     nuevasImagenesEditar.forEach(file => formData.append('imagenes', file));
@@ -1347,10 +1332,7 @@ document.getElementById('btn-guardar-edicion')?.addEventListener('click', async 
 // AVISO ESTILO CAPTURA DE PANTALLA COMPLETADO
 // ==========================================
 function mostrarAlertaCerrarSesion() {
-    AgoraModals.confirm("Cerrar sesión", "¿Seguro que quieres salir de tu cuenta?", "Cerrar sesión", () => {
-        ['nombreUsuario', 'userRole', 'userId'].forEach(k => localStorage.removeItem(k));
-        window.location.replace('/index.html');
-    });
+    AgoraModals.confirm("Cerrar sesión", "¿Seguro que quieres salir de tu cuenta?", "Cerrar sesión", () => cerrarSesion());
 }
 // =========================================
 //   FILTRO Y BARRA DE BÚSQUEDA (EMA / MEJORADO)
@@ -1575,7 +1557,6 @@ document.addEventListener('click', async (e) => {
     }
 
     const datosBorrador = {
-        autor: nombreUsuario,
         titulo: titulo,
         descripcion: contenido,
         precio: document.getElementById('postPrice')?.value || "0",
@@ -1629,7 +1610,7 @@ if (btnVerBorradores) {
         }
 
         try {
-            const response = await fetch(`/api/borradores/usuario/${nombreUsuario}`);
+            const response = await fetch('/api/borradores');
             if (!response.ok) throw new Error("Error en servidor");
 
             borradoresActuales = await response.json();
@@ -1648,8 +1629,8 @@ if (btnVerBorradores) {
                     
                     li.innerHTML = `
                         <div class="borrador-textos">
-                            <strong>${borrador.titulo || 'Sin título'}</strong>
-                            <p>${descripcionMuestra}</p>
+                            <strong>${esc(borrador.titulo || 'Sin título')}</strong>
+                            <p>${esc(descripcionMuestra)}</p>
                         </div>
                         <div class="borrador-acciones">
                             <button class="btn-cargar-borrador" data-id="${borrador.id}">Editar</button>

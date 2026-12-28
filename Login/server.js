@@ -1,22 +1,19 @@
 const express = require('express');
+const session = require('express-session');
 const path = require('path');
 const multer = require('multer');
 const fs = require('fs');
 const nodemailer = require('nodemailer');
 const crypto = require('crypto');
 const mysql = require('mysql2');
+const { cifrar, verificar } = require('./contrasenas');
 
 const app = express();
+const http = require('http').Server(app);
+const io = require('socket.io')(http);
 
 // ==============================
-// 🔧 MIDDLEWARE OBLIGATORIO
-// ==============================
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'public')));
-
-// ==============================
-// 🗄️ BASE DE DATOS (POOL SEGURO)
+// 🗄️ BASE DE DATOS
 // ==============================
 const db = mysql.createPool({
     host: 'localhost',
@@ -25,707 +22,483 @@ const db = mysql.createPool({
     database: 'agora_db',
     waitForConnections: true,
     connectionLimit: 10,
-    queueLimit: 0
-});
+    queueLimit: 0,
+    stringifyObjects: true // un objeto enviado como valor no puede alterar la consulta
+}).promise();
 
-// test conexión (IMPORTANTE)
-db.getConnection((err, connection) => {
-    if (err) {
-        console.error("❌ Error conexión MySQL:", err);
-        return;
-    }
-    console.log("✅ MySQL conectado correctamente");
-    connection.release();
-});
+const consulta = async (sql, valores) => (await db.query(sql, valores))[0];
+
+consulta('SELECT 1')
+    .then(() => console.log("✅ MySQL conectado correctamente"))
+    .catch(err => console.error("❌ Error conexión MySQL:", err.message));
 
 // ==============================
-// 📩 NODMAILER GMAIL
+// 📩 CORREO
 // ==============================
-
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
-        user: process.env.GMAIL_USER, // TU correo real
-        pass: process.env.GMAIL_APP_PASSWORD // App Password de 16 caracteres
-    }
-});
-// verificar conexión
-transporter.verify((error) => {
-    if (error) {
-        console.error("❌ Error Gmail:");
-        console.error(error);
-    } else {
-        console.log("✅ Gmail conectado correctamente");
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_APP_PASSWORD
     }
 });
 
 // ==============================
-// 🔐 RESET PASSWORD TEMPORAL STORE
+// 🔐 SESIÓN Y PERMISOS
 // ==============================
-let passwordResets = [];
-
-// ==============================
-// 🔎 VERIFICAR CONEXIÓN MYSQL
-// ==============================
-db.getConnection((err, connection) => {
-    if (err) {
-        console.error('❌ Error conectando a la base de datos:', err);
-        return;
-    }
-
-    console.log('✅ ¡Conectado exitosamente a MySQL!');
-    connection.release();
-
-    // Auto-fix columnas
-    db.query(
-        "ALTER TABLE publicaciones ADD COLUMN motivo_borrado VARCHAR(500) DEFAULT NULL",
-        () => {}
-    );
-
-    db.query(
-        "ALTER TABLE publicaciones ADD COLUMN mod_solicitante VARCHAR(100) DEFAULT NULL",
-        () => {}
-    );
-
-    db.query(
-        "ALTER TABLE publicaciones MODIFY estado_aprobacion VARCHAR(50) DEFAULT 'pendiente'",
-        () => {
-            console.log('🔧 Estados actualizados');
-        }
-    );
+// shortcut: sesiones en memoria, se pierden al reiniciar; usar un almacén en MySQL al desplegar
+const sesion = session({
+    name: 'agora.sid',
+    secret: crypto.randomBytes(32).toString('hex'),
+    resave: false,
+    saveUninitialized: false,
+    cookie: { httpOnly: true, sameSite: 'lax', secure: 'auto', maxAge: 7 * 24 * 60 * 60 * 1000 }
 });
 
-// ==============================
-// 🌐 HTTP + SOCKET.IO
-// ==============================
-const http = require('http').Server(app);
-const io = require('socket.io')(http);
-
-// ==============================
-// 📂 CREAR CARPETA UPLOADS
-// ==============================
-const uploadDir = path.join(__dirname, 'uploads');
-
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir);
+// Se consulta en cada petición para que un cambio de rol o un rechazo apliquen de inmediato
+async function usuarioDeSesion(req) {
+    if (!req.session?.idUsuario) return null;
+    const [usuario] = await consulta("SELECT id, nombre, rol FROM usuarios WHERE id = ? AND estado_aprobacion = 'aprobado'", [req.session.idUsuario]);
+    return usuario || null;
 }
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => { cb(null, 'uploads/'); },
-    filename: (req, file, cb) => { cb(null, Date.now() + '-' + file.originalname.replace(/\s+/g, '-')); }
-});
-
-const fileFilter = (req, file, cb) => {
-    if (file.mimetype.startsWith('image/')) cb(null, true);
-    else cb(new Error('Solo se permiten imágenes.'), false);
+const requiereSesion = async (req, res, next) => {
+    req.usuario = await usuarioDeSesion(req);
+    if (!req.usuario) return res.status(401).json({ message: "Inicia sesión para continuar." });
+    next();
 };
 
-const upload = multer({ storage, fileFilter });
+const soloAdmin = [requiereSesion, (req, res, next) => {
+    if (req.usuario.rol !== 'admin_server') return res.status(403).json({ message: "No tienes permiso." });
+    next();
+}];
 
+app.use((req, res, next) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' });
+    next();
+});
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(express.static(__dirname));
-app.use('/uploads', express.static('uploads')); 
+app.use(express.static(path.join(__dirname, 'public')));
 
-let usuariosRegistrados = []; 
-let publicaciones = []; 
-let logEventos = []; 
-let rastroUsuarios = {}; 
+// ==============================
+// 📂 FOTOS
+// ==============================
+const uploadDir = path.join(__dirname, 'uploads');
+fs.mkdirSync(uploadDir, { recursive: true });
+app.use('/uploads', express.static(uploadDir));
 
-function eliminarArchivos(listaRutas) {
-    listaRutas.forEach(ruta => {
-        const fullPath = path.join(__dirname, ruta);
-        if (fs.existsSync(fullPath)) fs.unlink(fullPath, (err) => { if (err) console.error("Error al borrar:", ruta); });
+// SVG queda fuera porque puede contener código
+const EXTENSIONES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+
+const upload = multer({
+    storage: multer.diskStorage({
+        destination: uploadDir,
+        filename: (req, file, cb) => cb(null, crypto.randomUUID() + EXTENSIONES[file.mimetype])
+    }),
+    fileFilter: (req, file, cb) => {
+        if (EXTENSIONES[file.mimetype]) cb(null, true);
+        else cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
+    },
+    limits: { fileSize: 5 * 1024 * 1024 }
+});
+
+app.use(sesion);
+
+const rutasDe = archivos => (archivos || []).map(f => `/uploads/${f.filename}`);
+const leerFotos = fotos => JSON.parse(fotos || '[]');
+
+function eliminarArchivos(rutas) {
+    rutas.forEach(ruta => {
+        const nombre = path.basename(ruta);
+        fs.unlink(path.join(uploadDir, nombre), err => {
+            if (err && err.code !== 'ENOENT') console.error("Error al borrar:", nombre);
+        });
     });
 }
+
+let passwordResets = [];
+let logEventos = [];
+const enLinea = new Map();
 
 function registrarEvento(usuario, rol, accion, detalles = "") {
-    const evento = { fecha: new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }), usuario, rol, accion, detalles };
-    logEventos.push(evento);
-    if (logEventos.length > 500) logEventos.shift(); 
-    console.log(`[${evento.fecha}] ${usuario} (${rol}): ${accion}`);
+    const fecha = new Date().toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+    logEventos.push({ fecha, usuario, rol, accion, detalles });
+    if (logEventos.length > 500) logEventos.shift();
 }
 
-// --- RUTAS DE USUARIO Y LOGIN ---
-app.post('/register', (req, res) => {
-    const { fullname, email_reg, password_reg } = req.body;
+// ==============================
+// 👤 CUENTAS
+// ==============================
+const FORMATO_CONTRASENA = /^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&._-])[A-Za-z\d@$!%*#?&._-]{8,12}$/;
 
-    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&._-])[A-Za-z\d@$!%*#?&._-]{8,12}$/;
+app.post('/register', async (req, res) => {
+    const { password_reg } = req.body;
+    const nombre = String(req.body.fullname || '').trim();
+    const correo = String(req.body.email_reg || '').trim();
 
-    // validar contraseña
-    if (!passwordRegex.test(password_reg)) {
-        return res.status(400).json({ message: "Contraseña débil." });
+    if (!nombre || !correo.includes('@')) return res.status(400).json({ message: "Escribe tu nombre y un correo válido." });
+    if (!FORMATO_CONTRASENA.test(password_reg)) return res.status(400).json({ message: "Contraseña débil." });
+
+    try {
+        await consulta('INSERT INTO usuarios (nombre, correo, contrasena) VALUES (?, ?, ?)', [nombre, correo, await cifrar(password_reg)]);
+    } catch (err) {
+        if (err.code === 'ER_DUP_ENTRY') return res.status(400).json({ message: "El usuario o correo ya existe" });
+        throw err;
     }
-
-    // verificar si existe usuario
-    db.query(
-        'SELECT nombre, correo FROM usuarios WHERE nombre = ? OR correo = ?',
-        [fullname, email_reg],
-        (err, results) => {
-
-            if (err) {
-                console.error("Error SQL register:", err);
-                return res.status(500).json({ message: "Error interno" });
-            }
-
-            if (results.length > 0) {
-                return res.status(400).json({ message: "El usuario o correo ya existe" });
-            }
-
-            // insertar usuario
-            db.query(
-                `INSERT INTO usuarios (nombre, correo, contrasena, rol, estado_aprobacion)
-                 VALUES (?, ?, ?, 'user', 'pendiente')`,
-                [fullname, email_reg, password_reg],
-                (err, result) => {
-
-                    if (err) {
-                        console.error("Error insert usuario:", err);
-                        return res.status(500).json({ message: "Error al registrar" });
-                    }
-
-                    registrarEvento(fullname, "user", "Solicitud de Registro");
-
-                    return res.status(200).json({
-                        message: "Solicitud de registro enviada con éxito."
-                    });
-                }
-            );
-        }
-    );
+    registrarEvento(nombre, "user", "Solicitud de Registro");
+    res.json({ message: "Solicitud de registro enviada con éxito." });
 });
-app.post('/login', (req, res) => {
+
+app.post('/login', async (req, res) => {
     const { email, password } = req.body;
+    const [u] = await consulta('SELECT * FROM usuarios WHERE correo = ?', [email]);
 
-    db.query('SELECT * FROM usuarios WHERE correo = ?', [email], (err, results) => {
-        if (err) return res.status(500).json({ message: "Error en el servidor" });
-        if (results.length === 0) return res.status(401).json({ error: 'wrong_email' });
+    if (!u) return res.status(401).json({ error: 'wrong_email' });
+    if (!await verificar(String(password), u.contrasena)) return res.status(401).json({ error: 'wrong_password' });
+    if (u.estado_aprobacion === 'pendiente') return res.status(403).json({ error: 'pending_approval' });
+    if (u.estado_aprobacion !== 'aprobado') return res.status(403).json({ error: 'account_rejected' });
 
-        const u = results[0];
-        if (u.contrasena !== password) return res.status(401).json({ error: 'wrong_password' });
-        if (u.estado_aprobacion === 'pendiente') return res.status(403).json({ error: 'pending_approval' });
-        if (u.estado_aprobacion === 'rechazado') return res.status(403).json({ error: 'account_rejected' });
-
-        registrarEvento(u.nombre, u.rol, "Inicio de Sesión");
-        res.json({ role: u.rol, nombre: u.nombre, id: u.id });
-    });
+    // Sesión nueva al entrar: evita que alguien fije de antemano el identificador
+    await new Promise((ok, mal) => req.session.regenerate(err => err ? mal(err) : ok()));
+    req.session.idUsuario = u.id;
+    registrarEvento(u.nombre, u.rol, "Inicio de Sesión");
+    res.json({ role: u.rol, nombre: u.nombre, id: u.id });
 });
 
- // ======================
-// 🔐 RECUPERACIÓN DE CONTRASEÑA (CORREGIDO)
-// ======================
+app.post('/logout', (req, res) => {
+    req.session.destroy(() => res.clearCookie('agora.sid').json({ message: "Sesión cerrada" }));
+});
 
-app.post('/recover-password', (req,res)=>{
+app.get('/api/sesion', requiereSesion, (req, res) => {
+    const { id, nombre, rol } = req.usuario;
+    res.json({ id, nombre, role: rol });
+});
 
-    console.log("📩 Solicitud recibida:",req.body);
+app.post('/recover-password', async (req, res) => {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ success: false, message: "Correo vacío" });
 
-    const {email}=req.body;
+    const [u] = await consulta('SELECT correo FROM usuarios WHERE correo = ?', [email]);
+    if (!u) return res.status(404).json({ success: false, message: "Ese correo no existe" });
 
-    if(!email){
+    const token = crypto.randomBytes(32).toString('hex');
+    passwordResets = passwordResets.filter(r => r.expires > Date.now() && r.email !== u.correo);
+    passwordResets.push({ email: u.correo, token, expires: Date.now() + 15 * 60 * 1000 });
 
-        return res.status(400).json({
-            success:false,
-            message:"Correo vacío"
+    try {
+        await transporter.sendMail({
+            from: process.env.GMAIL_USER,
+            to: u.correo,
+            subject: 'Recuperar contraseña',
+            html: `<h2>Recuperar contraseña</h2><a href="http://localhost:3000/reset-password.html?token=${token}">Restablecer contraseña</a>`
         });
-
+    } catch (err) {
+        console.error("❌ Error al enviar correo:", err.message);
+        return res.status(500).json({ success: false, message: "No se pudo enviar el correo." });
     }
+    res.json({ success: true, message: "Correo enviado" });
+});
 
-    db.query(
-        'SELECT * FROM usuarios WHERE correo=?',
-        [email],
-        (err,results)=>{
+app.post('/reset-password', async (req, res) => {
+    const { token, newPassword } = req.body;
+    const record = passwordResets.find(r => r.token === token && r.expires > Date.now());
 
-            if(err){
+    if (!record) return res.status(400).json({ success: false, message: "El enlace no es válido o ya venció." });
+    if (!FORMATO_CONTRASENA.test(newPassword)) {
+        return res.status(400).json({ success: false, message: "Usa de 8 a 12 caracteres, con mayúscula, número y símbolo." });
+    }
+    passwordResets = passwordResets.filter(r => r !== record);
+    await consulta('UPDATE usuarios SET contrasena = ? WHERE correo = ?', [await cifrar(newPassword), record.email]);
+    res.json({ success: true, message: "Contraseña actualizada" });
+});
 
-                console.log("ERROR SQL:",err);
+// ==============================
+// 🪪 PERFIL
+// ==============================
+app.get('/api/perfil/:nombre', async (req, res) => {
+    const [u] = await consulta('SELECT nombre, bio, estado, municipio, foto_perfil, rol FROM usuarios WHERE nombre = ?', [req.params.nombre]);
+    if (!u) return res.status(404).json({ message: "No encontrado" });
+    res.json(u);
+});
 
-                return res.status(500).json({
-                    success:false,
-                    message:"Error base datos"
-                });
+app.post('/api/actualizar-perfil', requiereSesion, async (req, res) => {
+    const { bio, municipio, estado } = req.body;
+    const nuevoNombre = String(req.body.nuevoNombre || '').trim();
+    if (!nuevoNombre) return res.status(400).json({ message: "Escribe un nombre." });
 
-            }
+    try {
+        await consulta('UPDATE usuarios SET nombre = ?, bio = ?, municipio = ?, estado = ? WHERE id = ?', [nuevoNombre, bio || '', municipio, estado, req.usuario.id]);
+    } catch (err) {
+        if (err.code === 'ER_DUP_ENTRY') return res.status(400).json({ message: "Ese nombre ya está en uso." });
+        throw err;
+    }
+    res.json({ message: "Perfil actualizado", nuevoNombre });
+});
 
-            if(results.length===0){
+app.post('/api/actualizar-foto-perfil', requiereSesion, upload.single('fotoPerfil'), async (req, res) => {
+    if (!req.file) return res.status(400).json({ message: "Falta la foto" });
+    const [nuevaRuta] = rutasDe([req.file]);
+    await consulta('UPDATE usuarios SET foto_perfil = ? WHERE id = ?', [nuevaRuta, req.usuario.id]);
+    res.json({ message: "Foto actualizada", nuevaRuta });
+});
 
-                return res.status(404).json({
-                    success:false,
-                    message:"Ese correo no existe"
-                });
+// ==============================
+// 🛒 PUBLICACIONES
+// ==============================
+const ESTADOS_VENTA = ['disponible', 'en trato', 'vendido'];
 
-            }
-
-            const token=
-            crypto.randomBytes(32)
-            .toString('hex');
-
-            passwordResets.push({
-                email,
-                token,
-                expires:Date.now()+900000
-            });
-
-            const link=
-            `http://localhost:3000/reset-password.html?token=${token}`;
-
-            console.log("LINK:",link);
-
-            transporter.sendMail({
-
-                from:'tucorreo@gmail.com',
-                to:email,
-                subject:'Recuperar contraseña',
-
-                html:`
-                <h2>Recuperar contraseña</h2>
-
-                <a href="${link}">
-                Restablecer contraseña
-                </a>
-                `
-
-            },(error)=>{
-
-                if(error){
-
-    console.log("❌ ERROR EMAIL COMPLETO:");
-    console.log(error);
-
-    return res.status(500).json({
-        success:false,
-        message:error.message
-    });
-
+async function publicacionesAprobadas(filtro = '', valores = []) {
+    const posts = await consulta(`SELECT p.*, u.nombre AS autor, u.rol AS autor_rol FROM publicaciones p JOIN usuarios u ON p.id_usuario = u.id WHERE p.estado_aprobacion = 'aprobado' ${filtro} ORDER BY p.fecha_publicacion DESC`, valores);
+    if (posts.length === 0) return [];
+    const comentarios = await consulta('SELECT c.*, c.comentario AS texto, u.nombre AS autor, u.rol AS autor_rol FROM comentarios c JOIN usuarios u ON c.id_usuario = u.id WHERE c.id_publicacion IN (?) ORDER BY c.fecha ASC', [posts.map(p => p.id)]);
+    return posts.map(p => ({ ...p, texto: p.descripcion, imagenes: leerFotos(p.fotos), comentarios: comentarios.filter(c => c.id_publicacion === p.id) }));
 }
 
-                return res.json({
-                    success:true,
-                    message:"Correo enviado"
-                });
+// Busca la publicación y deja pasar solo a su dueño
+const soloDuenio = campo => async (req, res, next) => {
+    [req.post] = await consulta('SELECT * FROM publicaciones WHERE id = ?', [req.body[campo]]);
+    const permitido = req.post?.id_usuario === req.usuario.id;
+    if (permitido) return next();
+    eliminarArchivos(rutasDe(req.files));
+    if (!req.post) return res.status(404).json({ message: "Publicación no encontrada" });
+    res.status(403).json({ message: "Esta publicación no es tuya." });
+};
 
-            });
+app.get('/get-posts', async (req, res) => res.json(await publicacionesAprobadas()));
 
-        }
-    );
+app.get('/api/publicaciones/usuario/:nombre', async (req, res) => {
+    res.json(await publicacionesAprobadas('AND u.nombre = ?', [req.params.nombre]));
 });
 
-app.post('/reset-password', (req, res) => {
-    const { token, newPassword } = req.body;
+app.post('/publicar', requiereSesion, upload.array('imagenes', 5), async (req, res) => {
+    const { titulo, precio, estado, municipio, texto, categoria, condicion } = req.body;
+    const result = await consulta('INSERT INTO publicaciones (id_usuario, titulo, descripcion, precio, estado, municipio, categoria, condicion, fotos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [req.usuario.id, titulo || '', texto || '', parseFloat(precio) || 0, estado, municipio, categoria, condicion, JSON.stringify(rutasDe(req.files))]);
+    registrarEvento(req.usuario.nombre, req.usuario.rol, "Publicación nueva", `ID: ${result.insertId}`);
+    res.status(201).json({ id: result.insertId });
+});
 
-    const record = passwordResets.find(r => r.token === token);
+app.post('/editar-post', requiereSesion, upload.array('imagenes', 5), soloDuenio('postId'), async (req, res) => {
+    const { titulo, texto, precio, estado_venta, condicion, categoria, estado, municipio, imagenesRestantes } = req.body;
+    if (!ESTADOS_VENTA.includes(estado_venta)) return res.status(400).json({ message: "Estado de venta no válido." });
 
-    if (!record) {
-        return res.status(400).json({
-            success: false,
-            message: "Token inválido"
-        });
+    // Solo se conservan fotos que ya eran de esta publicación
+    const viejas = leerFotos(req.post.fotos);
+    const seQuedan = viejas.filter(f => [].concat(imagenesRestantes || []).includes(f));
+
+    await consulta('UPDATE publicaciones SET titulo = ?, descripcion = ?, precio = ?, estado_venta = ?, condicion = ?, categoria = ?, estado = ?, municipio = ?, fotos = ? WHERE id = ?',
+        [titulo, texto, parseFloat(precio) || 0, estado_venta, condicion, categoria, estado, municipio, JSON.stringify([...seQuedan, ...rutasDe(req.files)]), req.post.id]);
+    eliminarArchivos(viejas.filter(f => !seQuedan.includes(f)));
+    res.json({ message: "Publicación actualizada" });
+});
+
+app.post('/cambiar-estado', requiereSesion, soloDuenio('id'), async (req, res) => {
+    if (!ESTADOS_VENTA.includes(req.body.estado_venta)) return res.status(400).json({ message: "Estado de venta no válido." });
+    await consulta('UPDATE publicaciones SET estado_venta = ? WHERE id = ?', [req.body.estado_venta, req.post.id]);
+    res.json({ message: "Estado actualizado correctamente." });
+});
+
+async function eliminarPublicacion(id) {
+    const [post] = await consulta('SELECT fotos FROM publicaciones WHERE id = ?', [id]);
+    if (!post) return;
+    await consulta('DELETE FROM publicaciones WHERE id = ?', [id]);
+    eliminarArchivos(leerFotos(post.fotos));
+}
+
+// El dueño y el administrador borran; un moderador solo lo solicita
+app.post('/borrar-post', requiereSesion, async (req, res) => {
+    const { postId, motivo } = req.body;
+    const { id, nombre, rol } = req.usuario;
+    const [post] = await consulta('SELECT id_usuario FROM publicaciones WHERE id = ?', [postId]);
+    if (!post) return res.status(404).json({ message: "No se encontró" });
+
+    if (post.id_usuario === id || rol === 'admin_server') {
+        await eliminarPublicacion(postId);
+        registrarEvento(nombre, rol, "Eliminó Publicación", `ID: ${postId}`);
+        return res.json({ message: "Eliminado con éxito" });
     }
+    if (rol !== 'moderator') return res.status(403).json({ message: "Esta publicación no es tuya." });
 
-    if (Date.now() > record.expires) {
-        return res.status(400).json({
-            success: false,
-            message: "Token expirado"
-        });
-    }
-
-    db.query(
-        'UPDATE usuarios SET contrasena = ? WHERE correo = ?',
-        [newPassword, record.email],
-        (err) => {
-            if (err) {
-                console.error(err);
-                return res.status(500).json({
-                    success: false,
-                    message: "Error al actualizar contraseña"
-                });
-            }
-
-            // limpiar token usado
-            const index = passwordResets.findIndex(r => r.token === token);
-            if (index !== -1) passwordResets.splice(index, 1);
-
-            return res.json({
-                success: true,
-                message: "Contraseña actualizada"
-            });
-        }
-    );
-});
-app.get('/api/perfil/:nombre', (req, res) => {
-    db.query('SELECT nombre, correo, bio, estado, municipio, foto_perfil, rol FROM usuarios WHERE nombre = ?', [req.params.nombre], (err, results) => {
-        if (err || results.length === 0) return res.status(404).json({ message: "No encontrado" });
-        res.json(results[0]);
-    });
+    const motivoSeguro = String(motivo || "Sin motivo especificado").slice(0, 500);
+    await consulta("UPDATE publicaciones SET estado_aprobacion = 'pendiente_borrado', motivo_borrado = ?, mod_solicitante = ? WHERE id = ?", [motivoSeguro, nombre, postId]);
+    registrarEvento(nombre, rol, "Solicitó borrar Publicación", `Motivo: ${motivoSeguro}`);
+    res.json({ message: "Solicitud de eliminación enviada al administrador." });
 });
 
-app.get('/api/publicaciones/usuario/:nombre', (req, res) => {
-    const sql = `SELECT p.* FROM publicaciones p JOIN usuarios u ON p.id_usuario = u.id WHERE u.nombre = ? AND p.estado_aprobacion = 'aprobado' ORDER BY p.fecha_publicacion DESC`;
-    db.query(sql, [req.params.nombre], (err, posts) => {
-        if (err) return res.status(500).json({ message: "Error" });
-        db.query(`SELECT c.*, c.comentario AS texto, u.nombre AS autor, u.rol AS autor_rol FROM comentarios c JOIN usuarios u ON c.id_usuario = u.id ORDER BY c.fecha ASC`, (err, comments) => {
-            if (err) return res.status(500).json({ message: "Error cargando comentarios" });
-            
-            res.json(posts.map(p => {
-                let imagenes = [];
-                try { imagenes = JSON.parse(p.fotos || '[]'); } catch(e) { console.error("Error parseando fotos", e); }
-                return { ...p, texto: p.descripcion, imagenes, comentarios: comments.filter(c => c.id_publicacion === p.id) };
-            }));
-        });
-    });
-});
-
-app.post('/api/actualizar-perfil', (req, res) => {
-    const { nombre, nuevoNombre, bio, municipio, estado } = req.body;
-    db.query(`UPDATE usuarios SET nombre = ?, bio = ?, municipio = ?, estado = ? WHERE nombre = ?`, [nuevoNombre, bio, municipio, estado, nombre], (err, result) => {
-        if (err) return res.status(500).json({ message: "Error" });
-        res.status(200).json({ message: "Perfil actualizado", nuevoNombre: nuevoNombre });
-    });
-});
-
-app.post('/api/actualizar-foto-perfil', upload.single('fotoPerfil'), (req, res) => {
-    const { nombreUsuario } = req.body;
-    if (!req.file || !nombreUsuario) return res.status(400).json({ message: "Datos incompletos" });
-    const nuevaRuta = `/uploads/${req.file.filename}`;
-    db.query('UPDATE usuarios SET foto_perfil = ? WHERE nombre = ?', [nuevaRuta, nombreUsuario], (err) => {
-        if (err) return res.status(500).json({ message: "Error" });
-        res.status(200).json({ message: "Foto actualizada", nuevaRuta });
-    });
-});
-
-app.post('/publicar', upload.array('imagenes', 5), (req, res) => {
-    const { titulo, precio, estado, municipio, texto, autor, categoria, condicion, estado_venta } = req.body;
-    const fotosPaths = req.files ? JSON.stringify(req.files.map(file => `/uploads/${file.filename}`)) : '[]';
-
-    db.query('SELECT id FROM usuarios WHERE nombre = ?', [autor], (err, userResult) => {
-        if (err || userResult.length === 0) return res.status(400).json({ message: "Usuario no encontrado" });
-        
-        const idUsuario = userResult[0].id;
-        const tipoPublicacion = estado_venta || 'Disponible';
-        const finalPrecio = isNaN(parseFloat(precio)) ? 0 : parseFloat(precio);
-        const aprobacionInicial = (tipoPublicacion === 'Borrador') ? 'aprobado' : 'pendiente';
-
-        db.query(`INSERT INTO publicaciones (id_usuario, titulo, descripcion, precio, estado_venta, estado, municipio, categoria, condicion, fotos, estado_aprobacion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, 
-        [idUsuario, titulo || '', texto || '', finalPrecio, tipoPublicacion, estado, municipio, categoria, condicion, fotosPaths, aprobacionInicial], (err, result) => {
-            if (err) return res.status(500).json({ message: "Error" });
-            registrarEvento(autor, "user", "Publicación nueva", `ID: ${result.insertId}`);
-            res.status(201).json({ id: result.insertId, estado_venta: tipoPublicacion, estado_aprobacion: aprobacionInicial });
-        });
-    });
-});
-
-app.get('/get-posts', (req, res) => {
-    db.query(`SELECT p.*, u.nombre AS autor, u.rol AS autor_rol FROM publicaciones p JOIN usuarios u ON p.id_usuario = u.id WHERE p.estado_aprobacion = 'aprobado' ORDER BY p.fecha_publicacion DESC`, (err, posts) => {
-        if (err) return res.status(500).send(err);
-        db.query(`SELECT c.*, c.comentario AS texto, u.nombre AS autor, u.rol AS autor_rol FROM comentarios c JOIN usuarios u ON c.id_usuario = u.id ORDER BY c.fecha ASC`, (err, comments) => {
-            if (err) return res.status(500).send(err);
-
-            res.json(posts.map(p => {
-                let imagenes = [];
-                try { imagenes = JSON.parse(p.fotos || '[]'); } catch(e) {}
-                return { ...p, texto: p.descripcion, imagenes, comentarios: comments.filter(c => c.id_publicacion === p.id) };
-            }));
-        });
-    });
-});
-
-app.post('/borrar-post', (req, res) => {
-    const { postId, role, nombreUsuario, motivo } = req.body;
-    
-    if (role === 'moderator' || role === 'moderador') {
-        const motivoSeguro = motivo ? motivo.substring(0, 500) : "Sin motivo especificado";
-        const sql = "UPDATE publicaciones SET estado_aprobacion = 'pendiente_borrado', motivo_borrado = ?, mod_solicitante = ? WHERE id = ?";
-        
-        db.query(sql, [motivoSeguro, nombreUsuario, postId], (err, result) => {
-            if (err) return res.status(500).json({ message: "Error al solicitar la eliminación" });
-            registrarEvento(nombreUsuario, role, "Solicitó borrar publicación (Mod)", `Motivo: ${motivoSeguro}`);
-            res.status(200).json({ message: "Solicitud de eliminación enviada al administrador." });
-        });
-    } else {
-        db.query('SELECT fotos FROM publicaciones WHERE id = ?', [postId], (err, results) => {
-            if (results && results.length > 0) {
-                let fotos = [];
-                try { fotos = JSON.parse(results[0].fotos || '[]'); } catch(e) {}
-                eliminarArchivos(fotos);
-                db.query('DELETE FROM publicaciones WHERE id = ?', [postId], (err) => {
-                    if (err) return res.status(500).json({ message: "Error al eliminar" });
-                    registrarEvento(nombreUsuario || "Usuario", role || "user", "Eliminó publicación");
-                    res.status(200).json({ message: "Eliminado con éxito" });
-                });
-            } else {
-                res.status(404).json({ message: "No se encontró" });
-            }
-        });
-    }
-});
-// ==========================================
-// 🤝 RUTA PARA CAMBIAR ESTADO (En trato / Vendido / Disponible)
-// ==========================================
-app.post('/cambiar-estado', (req, res) => {
-    const { id, estado_venta } = req.body;
-
-    if (!id || !estado_venta) {
-        return res.status(400).json({ message: "Faltan datos obligatorios." });
-    }
-
-    const sql = "UPDATE publicaciones SET estado_venta = ? WHERE id = ?";
-    db.query(sql, [estado_venta, id], (err, result) => {
-        if (err) {
-            console.error("❌ Error SQL al cambiar estado:", err);
-            return res.status(500).json({ message: "Error interno del servidor" });
-        }
-        res.status(200).json({ message: "Estado actualizado correctamente." });
-    });
-});
-
-// ==========================================
-// ✏️ RUTA PARA EDITAR POST (Con soporte para subir nuevas imágenes)
-// ==========================================
-app.post('/editar-post', upload.array('imagenes', 5), (req, res) => {
-    // Recibimos los campos del FormData de muro.js
-    const { postId, titulo, texto, precio, estado_venta, condicion, categoria, estado, municipio, imagenesRestantes } = req.body;
-
-    const sqlBusqueda = `SELECT fotos FROM publicaciones WHERE id = ?`;
-    
-    db.query(sqlBusqueda, [postId], (err, results) => {
-        if (err || results.length === 0) return res.status(404).json({ message: "Post no encontrado" });
-
-        // 1. Conservamos las fotos que el usuario NO borró
-        const fotosQueSeQuedan = Array.isArray(imagenesRestantes) ? imagenesRestantes : (imagenesRestantes ? [imagenesRestantes] : []);
-        
-        // 2. Comparamos con las viejas para borrar de la carpeta "uploads" las que ya no sirven
-        let viejasFotos = [];
-        try { viejasFotos = JSON.parse(results[0].fotos || '[]'); } catch(e) {}
-        eliminarArchivos(viejasFotos.filter(img => !fotosQueSeQuedan.includes(img)));
-
-        // 3. Añadimos las fotos nuevas (si las subió)
-        const nuevasFotos = req.files ? req.files.map(file => `/uploads/${file.filename}`) : [];
-        const todasLasFotos = JSON.stringify([...fotosQueSeQuedan, ...nuevasFotos]);
-        const finalPrecio = isNaN(parseFloat(precio)) ? 0 : parseFloat(precio);
-
-        // 4. Actualizamos la base de datos
-        const updateSql = `UPDATE publicaciones 
-                           SET titulo = ?, descripcion = ?, precio = ?, estado_venta = ?, condicion = ?, categoria = ?, estado = ?, municipio = ?, fotos = ? 
-                           WHERE id = ?`;
-                           
-        db.query(updateSql, [titulo, texto, finalPrecio, estado_venta, condicion, categoria, estado, municipio, todasLasFotos, postId], (err) => {
-            if (err) {
-                console.error("❌ Error al editar post:", err);
-                return res.status(500).json({ message: "Error al actualizar" });
-            }
-            res.status(200).json({ message: "Publicación actualizada" });
-        });
-    });
-});
-// ==========================================
+// ==============================
 // 💬 COMENTARIOS
-// ==========================================
-app.post('/comentar', (req, res) => {
-    const { postId, id_usuario, textoComentario } = req.body;
+// ==============================
+app.post('/comentar', requiereSesion, async (req, res) => {
+    const { postId, textoComentario } = req.body;
     if (!textoComentario) return res.status(400).json({ message: "Comentario vacío" });
+    const [post] = await consulta("SELECT id FROM publicaciones WHERE id = ? AND estado_aprobacion = 'aprobado'", [postId]);
+    if (!post) return res.status(404).json({ message: "Publicación no encontrada" });
 
-    db.query('INSERT INTO comentarios (id_publicacion, id_usuario, comentario) VALUES (?, ?, ?)', [postId, id_usuario, textoComentario], (err, result) => {
-        if (err) {
-            console.error("❌ Error SQL al comentar:", err);
-            return res.status(500).json({ message: "Error en el servidor" });
-        }
-        registrarEvento(req.body.autor, "user", "Comentario nuevo", `Post ID: ${postId}`);
-        res.json({ message: "Añadido correctamente", id: result.insertId });
-    });
+    const result = await consulta('INSERT INTO comentarios (id_publicacion, id_usuario, comentario) VALUES (?, ?, ?)', [post.id, req.usuario.id, textoComentario]);
+    registrarEvento(req.usuario.nombre, req.usuario.rol, "Comentario nuevo", `Publicación: ${post.id}`);
+    res.json({ message: "Añadido correctamente", id: result.insertId });
 });
 
-app.post('/editar-comentario', (req, res) => {
-    const { idComentario, nuevoTexto, id_usuario } = req.body;
+app.post('/editar-comentario', requiereSesion, async (req, res) => {
+    const { idComentario, nuevoTexto } = req.body;
     if (!nuevoTexto) return res.status(400).json({ message: "Comentario vacío" });
-
-    db.query('UPDATE comentarios SET comentario = ? WHERE id = ? AND id_usuario = ?', [nuevoTexto, idComentario, id_usuario], (err, result) => {
-        if (err || result.affectedRows === 0) return res.status(403).json({ message: "No se pudo editar" });
-        res.json({ message: "Comentario editado" });
-    });
+    const result = await consulta('UPDATE comentarios SET comentario = ? WHERE id = ? AND id_usuario = ?', [nuevoTexto, idComentario, req.usuario.id]);
+    if (result.affectedRows === 0) return res.status(403).json({ message: "No se pudo editar" });
+    res.json({ message: "Comentario editado" });
 });
 
-// Lo borra su autor, un moderador o el administrador
-app.post('/borrar-comentario', (req, res) => {
-    const { idComentario, id_usuario } = req.body;
-    const sql = `DELETE FROM comentarios WHERE id = ? AND (id_usuario = ? OR
-                 EXISTS (SELECT 1 FROM usuarios WHERE id = ? AND rol IN ('moderator', 'admin_server')))`;
-
-    db.query(sql, [idComentario, id_usuario, id_usuario], (err, result) => {
-        if (err || result.affectedRows === 0) return res.status(403).json({ message: "No se pudo eliminar" });
-        res.json({ message: "Comentario eliminado" });
-    });
+app.post('/borrar-comentario', requiereSesion, async (req, res) => {
+    const modera = ['moderator', 'admin_server'].includes(req.usuario.rol);
+    const result = await consulta('DELETE FROM comentarios WHERE id = ? AND (id_usuario = ? OR ?)', [req.body.idComentario, req.usuario.id, modera]);
+    if (result.affectedRows === 0) return res.status(403).json({ message: "No se pudo eliminar" });
+    res.json({ message: "Comentario eliminado" });
 });
 
-// ==========================================
+// ==============================
 // 📝 BORRADORES
-// ==========================================
-app.post('/api/borradores', (req, res) => {
-    const { autor, titulo, precio, estado, municipio, categoria, condicion, descripcion } = req.body;
-
-    db.query('SELECT id FROM usuarios WHERE nombre = ?', [autor], (err, users) => {
-        if (err) return res.status(500).json({ message: "Error interno" });
-        if (users.length === 0) return res.status(404).json({ message: "Usuario no encontrado" });
-
-        const sql = `INSERT INTO borradores (usuario_id, titulo, precio, estado_republica, municipio, categoria, condicion, descripcion) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
-        db.query(sql, [users[0].id, titulo || '', parseFloat(precio) || 0, estado, municipio, categoria, condicion, descripcion || ''], (err, result) => {
-            if (err) {
-                console.error("❌ Error SQL al guardar borrador:", err);
-                return res.status(500).json({ message: "Error al guardar" });
-            }
-            res.status(201).json({ message: "Borrador guardado", id: result.insertId });
-        });
-    });
+// ==============================
+app.get('/api/borradores', requiereSesion, async (req, res) => {
+    res.json(await consulta('SELECT * FROM borradores WHERE usuario_id = ? ORDER BY id DESC', [req.usuario.id]));
 });
 
-app.get('/api/borradores/usuario/:nombre', (req, res) => {
-    db.query('SELECT b.* FROM borradores b JOIN usuarios u ON b.usuario_id = u.id WHERE u.nombre = ? ORDER BY b.id DESC', [req.params.nombre], (err, results) => {
-        if (err) return res.status(500).json({ message: "Error al obtener los borradores" });
-        res.json(results);
-    });
+app.post('/api/borradores', requiereSesion, async (req, res) => {
+    const { titulo, precio, estado, municipio, categoria, condicion, descripcion } = req.body;
+    const result = await consulta('INSERT INTO borradores (usuario_id, titulo, precio, estado_republica, municipio, categoria, condicion, descripcion) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [req.usuario.id, titulo || '', parseFloat(precio) || 0, estado, municipio, categoria, condicion, descripcion || '']);
+    res.status(201).json({ message: "Borrador guardado", id: result.insertId });
 });
 
-app.delete('/api/borradores/:id', (req, res) => {
-    db.query('DELETE FROM borradores WHERE id = ?', [req.params.id], (err, result) => {
-        if (err) return res.status(500).json({ message: "Error al eliminar" });
-        if (result.affectedRows === 0) return res.status(404).json({ message: "Borrador no encontrado" });
-        res.json({ message: "Borrador eliminado" });
-    });
+app.delete('/api/borradores/:id', requiereSesion, async (req, res) => {
+    const result = await consulta('DELETE FROM borradores WHERE id = ? AND usuario_id = ?', [req.params.id, req.usuario.id]);
+    if (result.affectedRows === 0) return res.status(404).json({ message: "Borrador no encontrado" });
+    res.json({ message: "Borrador eliminado" });
 });
 
-// ==========================================
-// 🛡️ PANEL DE ADMIN - CORREGIDO
-// ==========================================
-app.get('/api/admin/pendientes', (req, res) => {
-    const sqlUsers = "SELECT id, nombre, correo FROM usuarios WHERE estado_aprobacion = 'pendiente'";
-    const sqlPosts = `SELECT p.id, p.titulo, p.descripcion, p.precio, p.fotos, u.nombre AS autor FROM publicaciones p JOIN usuarios u ON p.id_usuario = u.id WHERE p.estado_aprobacion = 'pendiente'`;
-    
-    // Aquí quité la duplicación de const sqlBorrados que rompía tu código viejo
-    const sqlBorrados = `
-        SELECT p.id, p.titulo, p.descripcion, p.fotos, p.motivo_borrado, p.mod_solicitante, u.nombre AS autor 
-        FROM publicaciones p
-        JOIN usuarios u ON p.id_usuario = u.id
-        WHERE p.estado_aprobacion = 'pendiente_borrado'`;
-
-    db.query(sqlUsers, (err, users) => {
-        if (err) {
-            console.error("❌ Error SQL en Usuarios Pendientes:", err);
-            return res.status(500).json({ message: "Error en servidor" });
-        }
-        
-        db.query(sqlPosts, (err, posts) => {
-            if (err) {
-                console.error("❌ Error SQL en Publicaciones Pendientes:", err);
-                return res.status(500).json({ message: "Error en servidor" });
-            }
-            
-            db.query(sqlBorrados, (err, borrados) => {
-                if (err) {
-                    console.error("❌ Error SQL en Solicitudes de Borrado:", err);
-                    return res.status(500).json({ message: "Error cargando solicitudes de borrado" });
-                }
-                
-                res.json({ usuarios: users, publicaciones: posts, solicitudesBorrado: borrados });
-            });
-        });
-    });
+// ==============================
+// 🛡️ PANEL DE ADMIN
+// ==============================
+app.get('/api/admin/pendientes', soloAdmin, async (req, res) => {
+    const posts = estado => consulta('SELECT p.id, p.titulo, p.descripcion, p.precio, p.fotos, p.motivo_borrado, p.mod_solicitante, u.nombre AS autor FROM publicaciones p JOIN usuarios u ON p.id_usuario = u.id WHERE p.estado_aprobacion = ?', [estado]);
+    const [usuarios, publicaciones, solicitudesBorrado] = await Promise.all([
+        consulta("SELECT id, nombre, correo FROM usuarios WHERE estado_aprobacion = 'pendiente'"),
+        posts('pendiente'),
+        posts('pendiente_borrado')
+    ]);
+    res.json({ usuarios, publicaciones, solicitudesBorrado });
 });
 
-app.post('/api/admin/resolver-borrado', (req, res) => {
+app.post('/api/admin/resolver-borrado', soloAdmin, async (req, res) => {
     const { idPost, resolucion } = req.body;
-
-    if (!idPost) return res.status(400).json({ message: "Error: No se recibió el ID del post." });
-
-    const accion = String(resolucion).toLowerCase();
-
-    if (accion.includes('aprob') || accion.includes('borrar') || accion.includes('true')) {
-        db.query('SELECT fotos FROM publicaciones WHERE id = ?', [idPost], (err, results) => {
-            if (results && results.length > 0) {
-                let fotos = [];
-                try { fotos = JSON.parse(results[0].fotos || '[]'); } catch(e) {}
-                eliminarArchivos(fotos);
-            }
-            db.query('DELETE FROM publicaciones WHERE id = ?', [idPost], (err) => {
-                if (err) return res.status(500).json({ message: "Error al borrar post" });
-                registrarEvento("Admin", "admin_server", `Aprobó Borrado de Post ID ${idPost}`);
-                return res.json({ success: true, message: "Publicación eliminada permanentemente." });
-            });
-        });
-    } else if (accion.includes('rechaz') || accion.includes('restaur') || accion.includes('false')) {
-        db.query("UPDATE publicaciones SET estado_aprobacion = 'aprobado', motivo_borrado = NULL, mod_solicitante = NULL WHERE id = ?", [idPost], (err) => {
-            if (err) return res.status(500).json({ message: "Error al restaurar post" });
-            registrarEvento("Admin", "admin_server", `Rechazó Borrado de Post ID ${idPost}`);
-            return res.json({ success: true, message: "Solicitud rechazada. La publicación sigue activa." });
-        });
-    } else {
-        return res.status(400).json({ message: `Acción no válida. El servidor recibió: "${resolucion}"` });
+    if (resolucion === 'aprobar') {
+        await eliminarPublicacion(idPost);
+        registrarEvento(req.usuario.nombre, req.usuario.rol, "Aprobó borrar Publicación", `ID: ${idPost}`);
+        return res.json({ message: "Publicación eliminada permanentemente." });
     }
+    if (resolucion !== 'rechazar') return res.status(400).json({ message: "Acción no válida." });
+
+    await consulta("UPDATE publicaciones SET estado_aprobacion = 'aprobado', motivo_borrado = NULL, mod_solicitante = NULL WHERE id = ?", [idPost]);
+    registrarEvento(req.usuario.nombre, req.usuario.rol, "Conservó Publicación", `ID: ${idPost}`);
+    res.json({ message: "Solicitud rechazada. La publicación sigue activa." });
 });
 
-app.post('/api/admin/resolver-usuario', (req, res) => {
-    const { idUsuario, estado } = req.body; 
-    db.query("UPDATE usuarios SET estado_aprobacion = ? WHERE id = ?", [estado, idUsuario], (err) => {
-        if (err) return res.status(500).json({ success: false });
-        res.json({ success: true, message: `Usuario ${estado}.` });
-    });
+app.post('/api/admin/resolver-usuario', soloAdmin, async (req, res) => {
+    const { idUsuario, estado } = req.body;
+    if (!['aprobado', 'rechazado'].includes(estado)) return res.status(400).json({ message: "Acción no válida." });
+    await consulta("UPDATE usuarios SET estado_aprobacion = ? WHERE id = ? AND rol <> 'admin_server'", [estado, idUsuario]);
+    res.json({ message: `Usuario ${estado}.` });
 });
 
-app.post('/api/admin/resolver-publicacion', (req, res) => {
-    const { idPost, estado } = req.body; 
+app.post('/api/admin/resolver-publicacion', soloAdmin, async (req, res) => {
+    const { idPost, estado } = req.body;
     if (estado === 'rechazado') {
-        db.query('SELECT fotos FROM publicaciones WHERE id = ?', [idPost], (err, results) => {
-            if (results && results.length > 0) {
-                let fotos = [];
-                try { fotos = JSON.parse(results[0].fotos || '[]'); } catch(e) {}
-                eliminarArchivos(fotos);
-            }
-            db.query('DELETE FROM publicaciones WHERE id = ?', [idPost], (err) => {
-                if (err) return res.status(500).json({ success: false });
-                return res.json({ success: true, message: "Rechazada y eliminada." });
-            });
-        });
-    } else {
-        db.query("UPDATE publicaciones SET estado_aprobacion = 'aprobado' WHERE id = ?", [idPost], (err) => {
-            if (err) return res.status(500).json({ success: false });
-            res.json({ success: true, message: "Aprobada." });
-        });
+        await eliminarPublicacion(idPost);
+        return res.json({ message: "Rechazada y eliminada." });
     }
+    if (estado !== 'aprobado') return res.status(400).json({ message: "Acción no válida." });
+    await consulta("UPDATE publicaciones SET estado_aprobacion = 'aprobado' WHERE id = ?", [idPost]);
+    res.json({ message: "Aprobada." });
 });
 
-app.post('/api/admin/promover-moderador', (req, res) => {
-    db.query("UPDATE usuarios SET rol = 'moderator' WHERE id = ?", [req.body.idUsuario], (err) => {
-        if (err) return res.status(500).json({ success: false });
-        res.json({ success: true, message: "Ascendido." });
-    });
+app.post('/api/admin/promover-moderador', soloAdmin, async (req, res) => {
+    await consulta("UPDATE usuarios SET rol = 'moderator' WHERE id = ? AND rol = 'user'", [req.body.idUsuario]);
+    res.json({ message: "Ascendido." });
 });
 
-app.post('/track-online', (req, res) => {
-    if (req.body.nombre) rastroUsuarios[req.body.nombre] = Date.now();
-    res.sendStatus(200);
+app.post('/track-online', requiereSesion, (req, res) => {
+    enLinea.set(req.usuario.id, Date.now());
+    res.sendStatus(204);
 });
 
-app.get('/admin-full-stats', (req, res) => {
-    const conectados = Object.values(rastroUsuarios).filter(t => Date.now() - t < 20000).length;
+app.get('/admin-full-stats', soloAdmin, (req, res) => {
+    const conectados = [...enLinea.values()].filter(t => Date.now() - t < 20000).length;
     res.json({ conectados, eventos: logEventos });
 });
 
-app.get('/api/admin/conectados', (req, res) => res.json({ conectados: io.engine.clientsCount }));
+// ==============================
+// ✉️ CHAT PRIVADO
+// ==============================
+app.get('/api/chats', requiereSesion, async (req, res) => {
+    const yo = req.usuario.id;
+    res.json(await consulta(`
+        SELECT u.nombre, m.texto, m.fecha FROM mensajes m
+        JOIN (SELECT MAX(id) AS id FROM mensajes WHERE ? IN (id_emisor, id_receptor)
+              GROUP BY IF(id_emisor = ?, id_receptor, id_emisor)) ultimo ON ultimo.id = m.id
+        JOIN usuarios u ON u.id = IF(m.id_emisor = ?, m.id_receptor, m.id_emisor)
+        ORDER BY m.id DESC`, [yo, yo, yo]));
+});
 
-// ==========================================
-// 🚀 WEBSOCKETS Y BORRADORES
-// ==========================================
-io.on('connection', (socket) => {
-    socket.on('enviar-mensaje', (data) => {
-        io.emit('mostrar-mensaje', { texto: data.texto, id: socket.id, hora: new Date().toLocaleTimeString('es-MX') });
+app.get('/api/chats/:nombre', requiereSesion, async (req, res) => {
+    const yo = req.usuario.id;
+    const [otro] = await consulta('SELECT id FROM usuarios WHERE nombre = ?', [req.params.nombre]);
+    if (!otro) return res.status(404).json({ message: "Usuario no encontrado" });
+    // shortcut: solo los últimos 200 mensajes; paginar si las conversaciones crecen
+    const mensajes = await consulta(`
+        SELECT id_emisor = ? AS mio, texto, fecha FROM mensajes
+        WHERE (id_emisor = ? AND id_receptor = ?) OR (id_emisor = ? AND id_receptor = ?)
+        ORDER BY id DESC LIMIT 200`, [yo, yo, otro.id, otro.id, yo]);
+    res.json(mensajes.reverse());
+});
+
+io.engine.use(sesion);
+io.use(async (socket, next) => {
+    const usuario = await usuarioDeSesion(socket.request).catch(() => null);
+    if (!usuario) return next(new Error('Sin sesión'));
+    socket.join(`usuario-${usuario.id}`);
+    next();
+});
+
+io.on('connection', socket => {
+    socket.on('enviar-mensaje', async (data, responder) => {
+        if (typeof responder !== 'function') return;
+        try {
+            // La sesión pudo cerrarse o la cuenta rechazarse después de conectar
+            await new Promise((ok, mal) => socket.request.session.reload(err => err ? mal(err) : ok()));
+            const usuario = await usuarioDeSesion(socket.request);
+            const texto = String(data?.texto || '').trim().slice(0, 1000);
+            const [otro] = await consulta("SELECT id, nombre FROM usuarios WHERE nombre = ? AND estado_aprobacion = 'aprobado'", [data?.para]);
+            if (!usuario || !otro || !texto || otro.id === usuario.id) return responder({ ok: false });
+
+            await consulta('INSERT INTO mensajes (id_emisor, id_receptor, texto) VALUES (?, ?, ?)', [usuario.id, otro.id, texto]);
+            const fecha = new Date();
+            io.to(`usuario-${otro.id}`).emit('mostrar-mensaje', { con: usuario.nombre, mio: false, texto, fecha });
+            io.to(`usuario-${usuario.id}`).emit('mostrar-mensaje', { con: otro.nombre, mio: true, texto, fecha });
+            responder({ ok: true });
+        } catch (err) {
+            console.error("❌ Error en el chat:", err.message);
+            responder({ ok: false });
+        }
     });
 });
 
-// 🚀 INICIO DEL SERVIDOR 
-const PORT = 3000;
-http.listen(PORT, '0.0.0.0', () => {
-    console.log(`
-    🚀 SERVIDOR AGORA INICIADO
-    --------------------------------------------
-    👉 Local: http://localhost:${PORT}
-    👉 Monitor de actividad activo...
-    💬 Sistema de Chat conectado
-    --------------------------------------------`);
+// ==============================
+// ⚠️ ERRORES
+// ==============================
+app.use((err, req, res, next) => {
+    if (err instanceof multer.MulterError) return res.status(400).json({ message: "Sube hasta 5 fotos JPG, PNG, WebP o GIF de máximo 5 MB." });
+    if (err.status && err.status < 500) return res.status(err.status).json({ message: "Solicitud no válida." });
+    console.error("❌", req.method, req.path, err.message);
+    res.status(500).json({ message: "Error en el servidor" });
 });
+
+const PORT = 3000;
+http.listen(PORT, '0.0.0.0', () => console.log(`🚀 ÁGORA en http://localhost:${PORT}`));

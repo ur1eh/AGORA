@@ -27,6 +27,7 @@
 body { font: 16px/1.5 'Figtree', system-ui, sans-serif; color: var(--tinta); background: var(--fondo); }
 h1, h2, h3, h4 { font-family: var(--titulo); line-height: 1.15; text-wrap: balance; }
 img { max-width: 100%; }
+[hidden] { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 button:disabled { opacity: .6; cursor: progress; }
@@ -320,6 +321,10 @@ label { font-weight: 600; font-size: .9rem; }
 .others { align-self: flex-start; background: var(--blanco); border-bottom-left-radius: 5px; }
 .me { align-self: flex-end; background: var(--azul); color: #fff; border-bottom-right-radius: 5px; }
 .hora { display: block; margin-top: 2px; text-align: right; font-size: .78rem; opacity: .8; }
+.conversacion { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--blanco); box-shadow: var(--sombra-1); color: var(--tinta); text-decoration: none; }
+.conversacion:hover { background: var(--azul-claro); }
+.conversacion > span:nth-child(2) { flex: 1; display: grid; }
+.conversacion small { color: var(--gris); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #input-form { display: flex; gap: 12px; padding: 16px 18px 20px; border-top: 1px solid var(--linea); }
 
 /* =========================================

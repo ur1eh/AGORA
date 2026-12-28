@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ÁGORA - Chat</title>
+    <link rel="icon" href="icons/logo.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="chat-body">
+    <main id="chat-container">
+        <header>
+            <span class="inicial" id="inicial-chat">?</span>
+            <h1 id="nombre-chat-header">Contacto</h1>
+            <a href="chat.html" class="btn btn-suave" id="ver-chats">Mensajes</a>
+            <a href="publicaciones.html" class="btn btn-suave">Muro</a>
+        </header>
+        <div id="chat-window" aria-live="polite"></div>
+        <form id="input-form">
+            <input id="input-msg" autocomplete="off" placeholder="Escribe un mensaje..." aria-label="Mensaje" maxlength="1000">
+            <button id="send-btn" type="submit" class="btn btn-principal">Enviar</button>
+        </form>
+    </main>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="comun.js"></script>
+    <script>
+        if (!localStorage.getItem('userId')) window.location.replace('/index.html');
+
+        const usuarioDestino = new URLSearchParams(window.location.search).get('usuario');
+        const form = document.getElementById('input-form');
+        const input = document.getElementById('input-msg');
+        const chatWindow = document.getElementById('chat-window');
+        const hora = fecha => new Date(fecha).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+        function aviso(texto) {
+            chatWindow.innerHTML = `<p class="vacio">${esc(texto)}</p>`;
+        }
+
+        function pintarMensaje({ mio, texto, fecha }) {
+            chatWindow.querySelector('.vacio')?.remove();
+            chatWindow.insertAdjacentHTML('beforeend', `<div class="bubble ${mio ? 'me' : 'others'}">${esc(texto)}<span class="hora">${hora(fecha)}</span></div>`);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        async function cargarConversaciones() {
+            const chats = await (await fetch('/api/chats')).json();
+            if (chats.length === 0) return aviso('Aún no tienes mensajes. Abre el perfil de un vendedor y toca Chatear.');
+            chatWindow.innerHTML = chats.map(c => `
+                <a class="conversacion" href="chat.html?usuario=${encodeURIComponent(c.nombre)}">
+                    <span class="inicial">${esc(c.nombre[0])}</span>
+                    <span><strong>${esc(c.nombre)}</strong><small>${esc(c.texto)}</small></span>
+                    <small>${hora(c.fecha)}</small>
+                </a>`).join('');
+        }
+
+        async function cargarMensajes() {
+            const res = await fetch(`/api/chats/${encodeURIComponent(usuarioDestino)}`);
+            if (!res.ok) { form.hidden = true; return aviso('No encontramos a esa persona.'); }
+            const mensajes = await res.json();
+            if (mensajes.length === 0) aviso(`Escríbele a ${usuarioDestino}.`);
+            else { chatWindow.innerHTML = ''; mensajes.forEach(pintarMensaje); }
+        }
+
+        document.getElementById('nombre-chat-header').textContent = usuarioDestino || 'Mensajes';
+        document.getElementById('inicial-chat').textContent = usuarioDestino?.[0] || '✉';
+        form.hidden = !usuarioDestino;
+        document.getElementById('ver-chats').hidden = !usuarioDestino;
+
+        const socket = io();
+        const cargar = usuarioDestino ? cargarMensajes : cargarConversaciones;
+        socket.on('connect', cargar); // también al reconectar, para no perder mensajes
+        socket.on('mostrar-mensaje', mensaje => {
+            if (!usuarioDestino) cargarConversaciones();
+            else if (mensaje.con === usuarioDestino) pintarMensaje(mensaje);
+        });
+
+        form.onsubmit = e => {
+            e.preventDefault();
+            const texto = input.value.trim();
+            if (!texto) return;
+            socket.timeout(5000).emit('enviar-mensaje', { para: usuarioDestino, texto }, (err, res) => {
+                if (err || !res.ok) return alert('No se pudo enviar el mensaje.');
+                input.value = '';
+            });
+        };
+    </script>
+</body>
+</html>
