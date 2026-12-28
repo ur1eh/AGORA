@@ -66,8 +66,8 @@ async function cargarDatosPerfil() {
 
         document.getElementById('vista-nombre').innerText = usuario.nombre;
         document.getElementById('vista-bio').innerText = usuario.bio;
-        document.getElementById('avatar-img').src = usuario.foto_perfil || '/icons/AgoralCON.jpeg';
-        document.getElementById('vista-ubicacion').innerText = `${usuario.estado || 'Estado'}, ${usuario.municipio || 'Municipio'}`;
+        document.getElementById('avatar-img').src = usuario.foto_perfil || '/icons/AgoraICON.jpeg';
+        document.getElementById('vista-ubicacion').innerText = [usuario.municipio, usuario.estado].filter(Boolean).join(', ') || 'Sin ubicación';
 
         document.getElementById('edit-nombre').value = usuario.nombre;
         document.getElementById('edit-bio').value = usuario.bio;
@@ -134,7 +134,6 @@ function configurarEventosEdicion() {
 
         editUbi.style.display = 'flex';
         
-        btnGuardar.innerText = "💾 Guardar Cambios"; 
         btnGuardar.style.display = 'inline-block';
         btnLapicito.style.display = 'block';
 
@@ -219,7 +218,7 @@ async function guardarCambiosPerfil() {
 
         document.getElementById('vista-nombre').innerText = nuevoNombre;
         document.getElementById('vista-bio').innerText = nuevaBio;
-        document.getElementById('vista-ubicacion').innerText = `${nuevoEstado}, ${nuevoMunicipio}`;
+        document.getElementById('vista-ubicacion').innerText = `${nuevoMunicipio}, ${nuevoEstado}`;
 
         document.getElementById('edit-nombre').style.display = 'none';
         document.getElementById('edit-bio').style.display = 'none';
@@ -258,38 +257,32 @@ async function cargarPublicacionesUsuario() {
         contenedor.innerHTML = ""; 
 
         if (posts.length === 0) {
-            contenedor.innerHTML = `<p style="text-align:center; color:gray; grid-column: 1 / -1; padding: 2rem;">${nombrePerfil} aún no tiene publicaciones.</p>`;
+            contenedor.innerHTML = `<p class="vacio">${nombrePerfil} aún no tiene publicaciones.</p>`;
             return;
         }
 
         posts.forEach(post => {
             const imagenPrincipal = (post.imagenes && post.imagenes.length > 0) 
                 ? post.imagenes[0] 
-                : 'https://via.placeholder.com/400x300/e2e8f0/64748b?text=Sin+Imagen';
+                : '/icons/AgoraICON.jpeg';
 
             // --- CORRECCIÓN DE TARJETAS (TITULO, PRECIO, DESCRIPCIÓN) ---
             const titulo = post.titulo || 'Sin título';
-            const precio = post.precio ? `$${post.precio}` : '';
-            // Cortamos la descripción a 40 caracteres
-            const descCorta = post.texto ? (post.texto.substring(0, 40) + (post.texto.length > 40 ? '...' : '')) : 'Sin descripción';
+            const precio = post.precio ? `$${Number(post.precio).toLocaleString('en-US')}` : '';
 
-            const card = document.createElement('div');
-            // Estructura de la tarjeta ajustada a lo que pediste
+            const card = document.createElement('article');
+            card.className = 'card-producto';
             card.innerHTML = `
-                <img src="${imagenPrincipal}" alt="Publicación" style="width: 100%; object-fit: cover; border-radius: 8px 8px 0 0;">
-                <div style="padding: 10px; text-align: center;">
-                    <h3 style="font-size: 1.1rem; font-weight: bold; margin: 5px 0; color: #1e293b;">${titulo}</h3>
-                    <p style="font-size: 1.2rem; font-weight: bold; color: #10b981; margin: 0 0 10px 0;">${precio}</p>
-                    <p style="font-size: 0.9rem; color: #64748b; margin: 0 0 15px 0;">${descCorta}</p>
+                <button class="card-img-container" aria-label="Ver ${titulo}">
+                    <img src="${imagenPrincipal}" alt="" class="card-img-top" loading="lazy">
+                </button>
+                <div class="card-body">
+                    <span class="card-precio">${precio}</span>
+                    <h3 class="card-titulo">${titulo}</h3>
+                    <span class="card-lugar">${obtenerTiempoTranscurrido(post.fecha_publicacion)}</span>
                 </div>
-                <button class="btn-detalles" style="width: 90%; margin: 0 auto 10px auto; display: block;">Ver publicación</button>
             `;
-
-            // EVENTO CLICK DEL BOTÓN
-            const btnVerPublicacion = card.querySelector('.btn-detalles');
-            btnVerPublicacion.onclick = () => {
-                abrirModalPublicacionPerfil(post);
-            };
+            card.querySelector('button').onclick = () => abrirModalPublicacionPerfil(post);
 
             contenedor.appendChild(card);
         });
@@ -312,7 +305,7 @@ function abrirModalPublicacionPerfil(post) {
     if (imagenesActualesPerfil.length > 0) {
         imgModal.src = imagenesActualesPerfil[indexVisorPerfil];
     } else {
-        imgModal.src = 'https://via.placeholder.com/400x300/e2e8f0/64748b?text=Sin+Imagen';
+        imgModal.src = '/icons/AgoraICON.jpeg';
     }
 
     // Configurar flechas si hay más de una imagen
@@ -343,14 +336,6 @@ function renderizarSidebarPerfil(post) {
 
     sidebarDiv.innerHTML = '';
 
-    // --- 1. ENCABEZADO DE COMENTARIOS ---
-    const navyHeaderHtml = `
-        <div style="background-color: #001a4d; color: white; padding: 12px 16px; width: 100%; box-sizing: border-box; text-align: left !important; display: flex; align-items: center; justify-content: flex-start;">
-            <h4 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: white; font-family: sans-serif;">Comentarios</h4>
-        </div>
-    `;
-    sidebarDiv.innerHTML += navyHeaderHtml;
-
     // --- 2. INFO PUBLICACIÓN ---
     const tiempoPost = obtenerTiempoTranscurrido(post.fecha_publicacion);
     
@@ -359,60 +344,40 @@ function renderizarSidebarPerfil(post) {
     const nombreAutor = post.autor || post.usuario || nombrePerfil;
 
     let htmlInfoPost = `
-        <div style="background-color: #e6f7ff; border: 1px solid #b3e0ff; padding: 16px; width: 100%; box-sizing: border-box; border-top: none; margin-bottom: 0;">
-            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
-                <div style="width: 36px; height: 36px; border-radius: 50%; background: #f1f5f9; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; border: 1px solid #e2e8f0;">👤</div>
-                <div style="display: flex; flex-direction: column; line-height: 1.3;">
-                    <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem; font-family: sans-serif;">${nombreAutor}</span>
-                    <span style="color: #64748b; font-size: 0.8rem;">· ${tiempoPost}</span>
-                </div>
+        <div class="ficha">
+            <div class="ficha-autor">
+                <span class="inicial">${nombreAutor[0]}</span>
+                <div><strong>${nombreAutor}</strong><small>${tiempoPost}</small></div>
             </div>
-            <div style="color: #334155; font-family: sans-serif; text-align: left;">
-                ${post.precio ? `<div style="font-size: 1.25rem; color: #10b981; font-weight: 900; margin-bottom: 4px;">$${post.precio}</div>` : ''}
-                ${post.titulo ? `<div style="margin: 0 0 6px 0; color: #0f172a; font-size: 1.05rem; font-weight: 700;">${post.titulo}</div>` : ''}
-                <div style="margin: 0; color: #475569; line-height: 1.5; font-size: 0.95rem; white-space: pre-wrap;">${post.texto}</div>
-            </div>
+            ${post.precio ? `<span class="card-precio">$${Number(post.precio).toLocaleString('en-US')}</span>` : ''}
+            ${post.titulo ? `<h3>${post.titulo}</h3>` : ''}
+            <p>${post.texto}</p>
         </div>
     `;
     sidebarDiv.innerHTML += htmlInfoPost;
 
     // --- 3. COMENTARIOS ---
     const contenedorInternoComentarios = document.createElement('div');
-    contenedorInternoComentarios.style.cssText = "width: 100%; box-sizing: border-box; padding: 16px; display: block;";
+    contenedorInternoComentarios.className = 'comentarios';
+    contenedorInternoComentarios.innerHTML = '<h4>Comentarios</h4>';
     sidebarDiv.appendChild(contenedorInternoComentarios);
 
     const comentarios = post.comentarios || [];
     
     if (comentarios.length === 0) {
-        contenedorInternoComentarios.innerHTML = '<p style="color: #94a3b8; font-size: 0.9rem; margin: 0; font-family: sans-serif;">Sin comentarios aún. ¡Sé el primero!</p>';
+        contenedorInternoComentarios.innerHTML += '<p>Sin comentarios aún.</p>';
     } else {
-        comentarios.forEach((c, index) => {
-            const esMio = c.autor === (localStorage.getItem('nombreUsuario'));
+        comentarios.forEach(c => {
             const tiempoComentario = obtenerTiempoTranscurrido(c.fecha); 
             
-            let htmlAcciones = '';
-            if (esMio) {
-                // El mismo menú flotante a la derecha con float: right
-                htmlAcciones = `
-                    <div style="position: relative; float: right;">
-                        <button onclick="toggleMenuComentarioPerfil(${index})" style="background: transparent; border: none; cursor: pointer; color: #64748b; font-size: 1.3rem; padding: 0 4px; font-weight: bold; outline: none;">⋮</button>
-                        
-                        <div id="menu-comentario-perfil-${index}" style="display: none; position: absolute; right: 0; top: 100%; background: white; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10; width: 110px; margin-top: 2px;">
-                            <button onclick="alert('Funcionalidad de editar comentario')" style="width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; cursor: pointer; color: #334155; font-size: 0.85rem; border-bottom: 1px solid #f1f5f9;">✏️ Editar</button>
-                            <button onclick="alert('Funcionalidad de borrar comentario')" style="width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; cursor: pointer; color: #ef4444; font-size: 0.85rem;">🗑️ Borrar</button>
-                        </div>
-                    </div>
-                `;
-            }
-
             contenedorInternoComentarios.innerHTML += `
-                <div style="margin-bottom: 16px; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px; font-family: sans-serif; clear: both;">
-                    <div style="margin-bottom: 4px;">
-                        ${htmlAcciones}
-                        <span style="font-weight: 700; color: #0f172a; font-size: 0.9rem; margin-right: 6px;">${c.autor}</span> 
-                        <span style="color: #94a3b8; font-size: 0.75rem;">· ${tiempoComentario}</span>
+                <div class="comentario">
+                    <div class="comentario-cabeza">
+                        <span class="inicial">${c.autor[0]}</span>
+                        <strong>${c.autor}</strong>
+                        <small>${tiempoComentario}</small>
                     </div>
-                    <p style="margin: 0; font-size: 0.9rem; color: #334155; line-height: 1.4; word-break: break-word;">${c.texto}</p>
+                    <p>${c.texto}</p>
                 </div>
             `;
         });
@@ -429,13 +394,6 @@ function cambarImagenPerfil(direccion) {
     if (indexVisorPerfil < 0) indexVisorPerfil = imagenesActualesPerfil.length - 1;
     if (indexVisorPerfil >= imagenesActualesPerfil.length) indexVisorPerfil = 0;
     document.getElementById('perfil-modal-img').src = imagenesActualesPerfil[indexVisorPerfil];
-}
-
-function toggleMenuComentarioPerfil(index) {
-    const menu = document.getElementById(`menu-comentario-perfil-${index}`);
-    if (menu) {
-        menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
-    }
 }
 
 // Función auxiliar de tiempo por si no está compartida globalmente

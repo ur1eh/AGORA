@@ -9,45 +9,20 @@ const esVisitante = () => {
     return !id || !rol || rol === 'visitante';
 };
 
-// 2. Creamos el modal con estilos blindados (independientes de tu CSS)
+// 2. Aviso para visitantes
 const mostrarModalVisitante = () => {
-    let modal = document.getElementById('modal-visitante-supremo');
-    
-    if (!modal) {
-        modal = document.createElement('div');
-        modal.id = 'modal-visitante-supremo';
-        modal.style.cssText = 'position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; background: rgba(0,0,0,0.6) !important; z-index: 999999 !important; display: flex !important; align-items: center !important; justify-content: center !important; font-family: sans-serif !important;';
-        
-        modal.innerHTML = `
-            <div style="background: white !important; text-align: center !important; padding: 30px !important; border-radius: 16px !important; box-shadow: 0 20px 40px rgba(0,0,0,0.3) !important; max-width: 90% !important; width: 360px !important; box-sizing: border-box !important;">
-                <div style="font-size: 3.5rem !important; margin-bottom: 15px !important;">🔒</div>
-                <p style="margin: 0 0 25px 0 !important; font-size: 1.2rem !important; color: #1e293b !important; font-weight: bold !important; line-height: 1.4 !important;">
-                    Para realizar esta acción debes iniciar sesión primero
-                </p>
-                <div style="display: flex !important; flex-direction: column !important; gap: 10px !important;">
-                    <button id="btn-login-go" style="background: #3b82f6 !important; color: white !important; border: none !important; padding: 12px !important; border-radius: 8px !important; cursor: pointer !important; font-weight: bold !important; font-size: 1rem !important; width: 100% !important; transition: background 0.2s;">
-                        Iniciar sesión
-                    </button>
-                    <button id="btn-visitor-continue" style="background: #e2e8f0 !important; color: #334155 !important; border: none !important; padding: 12px !important; border-radius: 8px !important; cursor: pointer !important; font-weight: bold !important; font-size: 1rem !important; width: 100% !important; transition: background 0.2s;">
-                        Continuar como visitante
-                    </button>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(modal);
-
-        // Acción: Continuar como visitante (Cierra la alerta)
-        document.getElementById('btn-visitor-continue').addEventListener('click', () => {
-            modal.style.setProperty('display', 'none', 'important');
-        });
-
-        // Acción: Iniciar Sesión (Redirecciona)
-        document.getElementById('btn-login-go').addEventListener('click', () => {
-            window.location.replace('/index.html');
-        });
-    }
-    
-    modal.style.setProperty('display', 'flex', 'important');
+    const modal = document.createElement('div');
+    modal.className = 'agora-modal-overlay';
+    modal.innerHTML = `
+        <div class="caja caja-centrada">
+            <div class="icono-aviso">🔒</div>
+            <h3>Inicia sesión para continuar</h3>
+            <p>Como visitante puedes ver las publicaciones, pero no publicar ni comentar.</p>
+            <a class="btn btn-principal btn-ancho" href="/index.html">Iniciar sesión</a>
+            <button class="btn btn-suave btn-ancho" style="margin-top: 12px;" onclick="this.closest('.agora-modal-overlay').remove()">Seguir como visitante</button>
+        </div>
+    `;
+    document.body.appendChild(modal);
 };
 
 // 3. Captura los clics ANTES de que los botones ejecuten su código original
@@ -57,9 +32,7 @@ document.addEventListener('click', function(e) {
 
     const el = e.target;
 
-    // Detectar clic en el botón "¿Que vamos a publicar hoy?"
-    const esBotonPublicar = el.textContent.includes('publicar hoy') || 
-                            el.closest('button')?.textContent.includes('publicar hoy');
+    const esBotonPublicar = el.closest('#btnAbrirModalPublicar');
 
     // Detectar clic en la barra de "Agregar un comentario..."
     const esInputComentario = el.placeholder?.includes('comentario') || 
@@ -180,12 +153,12 @@ const AgoraModals = {
         const overlay = document.createElement('div');
         overlay.className = 'agora-modal-overlay';
         overlay.innerHTML = `
-            <div class="agora-modal">
+            <div class="caja">
                 <h3>${titulo}</h3>
                 <input type="text" id="agora-modal-input" value="${valorActual}" autocomplete="off" />
-                <div class="agora-modal-buttons">
-                    <button class="agora-btn-cancel" onclick="this.closest('.agora-modal-overlay').remove()">Cancelar</button>
-                    <button class="agora-btn-confirm" id="agora-modal-save">Guardar</button>
+                <div class="acciones">
+                    <button class="btn btn-suave" onclick="this.closest('.agora-modal-overlay').remove()">Cancelar</button>
+                    <button class="btn btn-azul" id="agora-modal-save">Guardar</button>
                 </div>
             </div>
         `;
@@ -204,12 +177,12 @@ const AgoraModals = {
         const overlay = document.createElement('div');
         overlay.className = 'agora-modal-overlay';
         overlay.innerHTML = `
-            <div class="agora-modal">
+            <div class="caja">
                 <h3>${titulo}</h3>
                 <p>${mensaje}</p>
-                <div class="agora-modal-buttons">
-                    <button class="agora-btn-cancel" onclick="this.closest('.agora-modal-overlay').remove()">Cancelar</button>
-                    <button class="agora-btn-danger" id="agora-modal-delete">${textoBoton}</button>
+                <div class="acciones">
+                    <button class="btn btn-suave" onclick="this.closest('.agora-modal-overlay').remove()">Cancelar</button>
+                    <button class="btn btn-peligro" id="agora-modal-delete">${textoBoton}</button>
                 </div>
             </div>
         `;
@@ -224,24 +197,14 @@ const AgoraModals = {
 // ==========================================================================
 // 1.5 LÓGICA DEL MENÚ DE CATEGORÍAS (Animación y Filtros)
 // ==========================================================================
-const btnCategorias = document.querySelector('.list-categorias__button');
-const menuCategorias = document.querySelector('.list-categorias__show');
 const enlacesCategorias = document.querySelectorAll('.nav-categorias_link--inside');
-
-if (btnCategorias && menuCategorias) {
-    btnCategorias.addEventListener('click', (e) => {
-        e.preventDefault();
-        menuCategorias.classList.toggle('abierto');
-    });
-}
 
 enlacesCategorias.forEach(enlace => {
     enlace.addEventListener('click', (e) => {
         e.preventDefault();
         categoriaActual = e.target.getAttribute('data-categoria');
 
-        enlacesCategorias.forEach(link => link.style.fontWeight = 'normal');
-        e.target.style.fontWeight = 'bold';
+        enlacesCategorias.forEach(link => link.classList.toggle('activa', link === enlace));
         
         renderizarPostsEnMuro();
     });
@@ -405,14 +368,13 @@ function actualizarVistaPrevia() {
     archivosSeleccionados.forEach((file, index) => {
         const reader = new FileReader();
         const div = document.createElement('div');
-        div.className = "preview-item";
-        div.style.cssText = "position: relative; width: 80px; height: 80px;";
+        div.className = "miniatura";
         previewContainer.appendChild(div);
 
         reader.onload = (e) => {
             div.innerHTML = `
-                <img src="${e.target.result}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 8px;">
-                <button type="button" onclick="eliminarFoto(${index})" style="position: absolute; top: -5px; right: -5px; background: #ff4d4d; color: white; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer;">×</button>
+                <img src="${e.target.result}" alt="">
+                <button type="button" onclick="eliminarFoto(${index})" aria-label="Quitar foto">×</button>
             `;
         };
         reader.readAsDataURL(file);
@@ -560,7 +522,7 @@ function renderizarPostsEnMuro() {
     }
 
     if (postsAVisualizar.length === 0) {
-        postsDiv.innerHTML = `<p style="text-align:center; color:#64748b; margin-top:40px; font-size:1.1rem; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">No hay publicaciones con estos filtros aún. 🕵️‍♂️</p>`;
+        postsDiv.innerHTML = `<div class="vacio"><h3>Aún no hay nada por aquí</h3><p>Prueba con otra categoría o ubicación.</p></div>`;
         return;
     }
 
@@ -569,35 +531,33 @@ function renderizarPostsEnMuro() {
         const esMod = (rol === 'moderador' || rol === 'admin_server' || rol === 'moderator');
         const estadoActual = (post.estado_venta || 'disponible').toLowerCase();
         let claseEstado = estadoActual === 'vendido' ? 'vendido' : (estadoActual === 'en trato' ? 'en-trato' : 'disponible');
-        let textoEstado = estadoActual === 'vendido' ? 'VENDIDO' : (estadoActual === 'en trato' ? 'En Trato' : 'Disponible');
+        let textoEstado = estadoActual === 'vendido' ? 'Vendido' : (estadoActual === 'en trato' ? 'En trato' : 'Disponible');
 
         // 🔥 AQUÍ GENERAMOS LA ETIQUETA MOD SI EL AUTOR DEL POST LO ES
         const badgeModPost = (post.autor_rol === 'moderator' || post.autor_rol === 'moderador') 
-            ? `<span style="background:#ef4444; color:white; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:bold; margin-left:5px; vertical-align:middle;">MOD</span>` 
+            ? `<span class="badge-mod">MOD</span>` 
             : '';
 
         // --- 1. MENÚ DE 3 PUNTOS ---
         let menuHtml = '';
         if (esDuenioPost || esMod) {
             menuHtml = `
-            <div class="menu-container" style="position: absolute; right: 12px; top: 12px; z-index: 50;">
-                <button class="btn-menu-trigger" onclick="toggleMenu(event, ${post.id})" style="font-size: 1.4rem; background: rgba(255, 255, 255, 0.9); border-radius: 50%; width: 34px; height: 34px; border: 1px solid #e2e8f0; cursor: pointer; color: #475569; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.1); font-weight: bold;">⋮</button>
-                <div class="menu-dropdown" id="menu-${post.id}" style="position: absolute; right: 0; top: 38px; background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px; min-width: 150px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+            <div class="menu-container">
+                <button class="btn-menu-trigger" onclick="toggleMenu(event, ${post.id})" aria-label="Opciones">⋮</button>
+                <div class="menu-dropdown" id="menu-${post.id}">
                     ${esDuenioPost ? `
-                        <button onclick="prepararEdicion(${post.id})" style="width: 100%; text-align: left; padding: 8px 12px; border: none; background: none; cursor: pointer; color: #334155; font-size: 0.9rem; border-radius: 4px;">✏️ Editar</button>
-                        <hr style="margin: 4px 0; border: none; border-top: 1px solid #e2e8f0;">
-                        ${estadoActual !== 'disponible' ? `<button onclick="cambiarEstado(${post.id}, 'disponible')" style="width: 100%; text-align: left; padding: 8px 12px; border: none; background: none; cursor: pointer; color: #334155; font-size: 0.9rem;">✅ Disponible</button>` : ''}
-                        ${estadoActual !== 'en trato' ? `<button onclick="cambiarEstado(${post.id}, 'en trato')" style="width: 100%; text-align: left; padding: 8px 12px; border: none; background: none; cursor: pointer; color: #334155; font-size: 0.9rem;">🤝 En trato</button>` : ''}
-                        ${estadoActual !== 'vendido' ? `<button onclick="cambiarEstado(${post.id}, 'vendido')" style="width: 100%; text-align: left; padding: 8px 12px; border: none; background: none; cursor: pointer; color: #334155; font-size: 0.9rem;">❌ Vendido</button>` : ''}
-                        <hr style="margin: 4px 0; border: none; border-top: 1px solid #e2e8f0;">
+                        <button onclick="prepararEdicion(${post.id})">Editar</button>
+                        ${estadoActual !== 'disponible' ? `<button onclick="cambiarEstado(${post.id}, 'disponible')">Marcar disponible</button>` : ''}
+                        ${estadoActual !== 'en trato' ? `<button onclick="cambiarEstado(${post.id}, 'en trato')">Marcar en trato</button>` : ''}
+                        ${estadoActual !== 'vendido' ? `<button onclick="cambiarEstado(${post.id}, 'vendido')">Marcar vendido</button>` : ''}
                     ` : ''}
-                    <button onclick="borrarPost(${post.id}, '${post.autor}')" style="width: 100%; text-align: left; padding: 8px 12px; border: none; background: none; cursor: pointer; color: #ef4444; font-size: 0.9rem; border-radius: 4px;">🗑️ Borrar</button>
+                    <button class="menu-borrar" onclick="borrarPost(${post.id}, '${post.autor}')">Borrar</button>
                 </div>
             </div>`;
         }
 
         // --- 2. IMAGEN PRINCIPAL ---
-        let urlImagenPrincipal = 'https://via.placeholder.com/300x200?text=Sin+Imagen';
+        let urlImagenPrincipal = '/icons/AgoraICON.jpeg';
         let indicadorGaleria = '';
         if (post.imagenes && post.imagenes.length > 0) {
             urlImagenPrincipal = post.imagenes[0];
@@ -615,68 +575,31 @@ function renderizarPostsEnMuro() {
             maximumFractionDigits: 2 
         }) : '';
 
-        const etiquetaCategoria = post.categoria ? `<span class="tag-condicion" style="background: #f1f5f9; color: #475569;">🏷️ ${post.categoria}</span>` : '';
-
-        let iconoCondicion = '';
-        if(post.condicion === 'Nuevo') iconoCondicion = '✨ ';
-        if(post.condicion === 'Buen estado') iconoCondicion = '👍 ';
-        if(post.condicion === 'Usado') iconoCondicion = '📦 ';
-        const etiquetaCondicion = post.condicion ? `<span class="tag-condicion">${iconoCondicion}${post.condicion.replace('✨ ', '').replace('👍 ', '').replace('📦 ', '')}</span>` : '';
-
-        let htmlComentarios = '<div class="seccion-comentarios-preview">';
-        const comentarios = post.comentarios || [];
-        comentarios.slice(0, 1).forEach(c => {
-            // 🔥 AQUÍ TAMBIÉN AGREGAMOS EL BADGE EN EL PREVIEW DEL COMENTARIO
-            const badgeModComentarioPreview = (c.autor_rol === 'moderator' || c.autor_rol === 'moderador') 
-                ? `<span style="background:#ef4444; color:white; font-size:9px; padding:2px 4px; border-radius:3px; font-weight:bold; margin-left:3px;">MOD</span>` 
-                : '';
-
-            htmlComentarios += `<div style="font-size: 0.85rem; margin-bottom: 6px; color: #475569; background: #f8fafc; padding: 6px 10px; border-radius: 6px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;">
-                <strong onclick="verPerfil('${c.autor}')" style="color: #0f172a; cursor: pointer;">${c.autor} ${badgeModComentarioPreview}</strong>: ${c.texto}
-            </div>`;
-        });
-
-        if (comentarios.length > 1) {
-            htmlComentarios += `<button onclick="abrirVisor(${post.id}, 0)" style="background: none; border: none; color: #3b82f6; cursor: pointer; padding: 0; font-size: 0.85rem; font-weight: 500;">Ver los ${comentarios.length} comentarios</button>`;
-        } else {
-            htmlComentarios += `<button onclick="abrirVisor(${post.id}, 0)" style="background: none; border: none; color: #64748b; cursor: pointer; padding: 0; font-size: 0.85rem; font-weight: 500;">💬 Comentar...</button>`;
-        }
-        htmlComentarios += '</div>';
+        const numComentarios = (post.comentarios || []).length;
 
         // --- 4. INSERTAR TARJETA ---
         postsDiv.innerHTML += `
-            <div class="card-producto ${estadoActual === 'vendido' ? 'card-vendido' : ''}" id="post-${post.id}">
-                ${menuHtml}
-                
-                <div class="card-img-container" onclick="abrirVisor(${post.id}, 0)">
-                    <img src="${urlImagenPrincipal}" alt="${post.titulo || 'Producto'}" class="card-img-top">
+            <article class="card-producto ${estadoActual === 'vendido' ? 'card-vendido' : ''}" id="post-${post.id}">
+                <button class="card-img-container" onclick="abrirVisor(${post.id}, 0)" aria-label="Ver ${post.titulo || 'publicación'}">
+                    <img src="${urlImagenPrincipal}" alt="" class="card-img-top" loading="lazy">
+                    <span class="badge ${claseEstado}">${textoEstado}</span>
                     ${indicadorGaleria}
-                </div>
-                
+                </button>
+                ${menuHtml}
                 <div class="card-body">
-                    <div class="card-header-info">
-                        ${post.precio ? `<span class="card-precio">$${precioFormateado}</span>` : ''}
-                        <span class="badge ${claseEstado} card-badge-estado">${textoEstado}</span>
-                    </div>
-                    
+                    ${post.precio ? `<span class="card-precio">$${precioFormateado}</span>` : ''}
                     ${post.titulo ? `<h3 class="card-titulo" title="${post.titulo}">${post.titulo}</h3>` : ''}
-                    
-                    <div class="card-vendedor-info">
-                        <span class="vendedor-nombre" onclick="verPerfil('${post.autor}')">${post.autor} ${badgeModPost}</span>
-                        <span class="vendedor-tiempo">${tiempoPost}</span>
-                    </div>
-
+                    <span class="card-lugar">${post.municipio ? `${post.municipio} · ` : ''}${tiempoPost}</span>
                     <div class="card-etiquetas">
-                        ${etiquetaCategoria}
-                        ${etiquetaCondicion}
+                        ${post.categoria ? `<span class="tag-condicion">${post.categoria}</span>` : ''}
+                        ${post.condicion ? `<span class="tag-condicion">${post.condicion}</span>` : ''}
                     </div>
-                    
-                    ${post.municipio && post.estado ? `<div class="card-ubicacion">📍 ${post.municipio}</div>` : ''}
-                    
-                    <hr class="card-divisor">
-                    ${htmlComentarios}
+                    <div class="card-pie">
+                        <button class="vendedor-nombre" onclick="verPerfil('${post.autor}')"><span class="inicial">${post.autor[0]}</span>${post.autor} ${badgeModPost}</button>
+                        <button class="btn-comentarios" onclick="abrirVisor(${post.id}, 0)">${numComentarios ? `${numComentarios} comentario${numComentarios > 1 ? 's' : ''}` : 'Comentar'}</button>
+                    </div>
                 </div>
-            </div>`;
+            </article>`;
     });
 }
 
@@ -721,8 +644,8 @@ window.borrarPost = async (postId, autorPost) => {
     if ((rolActual === 'moderador' || rolActual === 'moderator') && usuarioLogueado !== autorPost) {
         postIdSeleccionadoParaBorrar = postId; 
         document.getElementById('motivoReporte').value = '';
-        document.getElementById('charCount').innerText = '0/500 caracteres';
-        document.getElementById('charCount').style.color = '#7bed9f';
+        document.getElementById('charCountMotivo').innerText = '0/500 caracteres';
+        document.getElementById('charCountMotivo').style.color = '';
         document.getElementById('modalReporteMod').classList.remove('hidden');
     } 
     // CASO 2: Usuario Normal
@@ -788,9 +711,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inputMotivo) {
         inputMotivo.addEventListener('input', function() {
             const cuenta = this.value.length;
-            const contadorText = document.getElementById('charCount');
+            const contadorText = document.getElementById('charCountMotivo');
             contadorText.innerText = `${cuenta}/500 caracteres`;
-            contadorText.style.color = (cuenta > 480) ? '#ff4757' : '#7bed9f'; 
+            contadorText.style.color = (cuenta > 480) ? 'var(--rojo)' : ''; 
         });
     }
 });
@@ -833,6 +756,8 @@ window.abrirVisor = (postId, indexClick) => {
 // ==========================================================================
 
 function actualizarVistaModal(post) {
+    const variasFotos = post.imagenes && post.imagenes.length > 1;
+    document.querySelectorAll('#fb-modal .fb-nav-arrow').forEach(b => b.hidden = !variasFotos);
     if (post.imagenes && post.imagenes.length > 0) {
         fbModalImg.src = post.imagenes[currentIndexVisor];
     }
@@ -842,37 +767,31 @@ function actualizarVistaModal(post) {
     
     // Limpiamos el panel
     sidebarDiv.innerHTML = '';
-    sidebarDiv.style.padding = '0';
-    sidebarDiv.style.margin = '0';
 
     // 🔥 1. ETIQUETA MOD PARA EL AUTOR DEL POST (En la barra lateral)
     const badgeModPost = (post.autor_rol === 'moderator' || post.autor_rol === 'moderador') 
-        ? `<span style="background:#ef4444; color:white; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:bold; margin-left:5px; vertical-align:middle;">MOD</span>` 
+        ? `<span class="badge-mod">MOD</span>` 
         : '';
 
     // --- 2. INFO PUBLICACIÓN ---
     const tiempoPost = obtenerTiempoTranscurrido(post.fecha_publicacion);
     let htmlInfoPost = `
-        <div style="background-color: #e6f7ff; border: 1px solid #b3e0ff; padding: 16px; width: 100%; box-sizing: border-box; border-top: none; margin-bottom: 0;">
-            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
-                <div style="width: 36px; height: 36px; border-radius: 50%; background: #f1f5f9; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; border: 1px solid #e2e8f0;">👤</div>
-                <div style="display: flex; flex-direction: column; line-height: 1.3;">
-                    <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem; font-family: sans-serif;">${post.autor} ${badgeModPost}</span>
-                    <span style="color: #64748b; font-size: 0.8rem;">· ${tiempoPost}</span>
-                </div>
+        <div class="ficha">
+            <div class="ficha-autor">
+                <span class="inicial">${post.autor[0]}</span>
+                <div><strong>${post.autor} ${badgeModPost}</strong><small>${tiempoPost}</small></div>
             </div>
-            <div style="color: #334155; font-family: sans-serif; text-align: left;">
-                ${post.precio ? `<div style="font-size: 1.25rem; color: #10b981; font-weight: 900; margin-bottom: 4px;">$${post.precio}</div>` : ''}
-                ${post.titulo ? `<div style="margin: 0 0 6px 0; color: #0f172a; font-size: 1.05rem; font-weight: 700;">${post.titulo}</div>` : ''}
-                <div style="margin: 0; color: #475569; line-height: 1.5; font-size: 0.95rem; white-space: pre-wrap;">${post.texto}</div>
-            </div>
+            ${post.precio ? `<span class="card-precio">$${Number(post.precio).toLocaleString('en-US')}</span>` : ''}
+            ${post.titulo ? `<h3>${post.titulo}</h3>` : ''}
+            <p>${post.texto}</p>
         </div>
     `;
     sidebarDiv.innerHTML += htmlInfoPost;
 
     // --- 3. COMENTARIOS (Diseño corregido) ---
     const contenedorInternoComentarios = document.createElement('div');
-    contenedorInternoComentarios.style.cssText = "width: 100%; box-sizing: border-box; padding: 16px; display: block;";
+    contenedorInternoComentarios.className = 'comentarios';
+    contenedorInternoComentarios.innerHTML = '<h4>Comentarios</h4>';
     sidebarDiv.appendChild(contenedorInternoComentarios);
 
     const comentarios = post.comentarios || [];
@@ -881,7 +800,7 @@ function actualizarVistaModal(post) {
     const miRolActual = obtenerRol(); 
     
     if (comentarios.length === 0) {
-        contenedorInternoComentarios.innerHTML = '<p style="color: #94a3b8; font-size: 0.9rem; margin: 0; font-family: sans-serif;">Sin comentarios aún. ¡Sé el primero!</p>';
+        contenedorInternoComentarios.innerHTML += '<p>Sin comentarios aún. ¡Sé el primero!</p>';
     } else {
         comentarios.forEach((c, index) => {
             const esMio = c.autor === obtenerNombreUsuario();
@@ -890,7 +809,7 @@ function actualizarVistaModal(post) {
             
             // 🔥 ETIQUETA MOD PARA QUIEN ESCRIBIÓ EL COMENTARIO
             const badgeModComentario = (c.autor_rol === 'moderator' || c.autor_rol === 'moderador') 
-                ? `<span style="background:#ef4444; color:white; font-size:9px; padding:2px 5px; border-radius:3px; font-weight:bold; margin-left:5px;">MOD</span>` 
+                ? `<span class="badge-mod">MOD</span>` 
                 : '';
 
             let htmlAcciones = '';
@@ -898,12 +817,11 @@ function actualizarVistaModal(post) {
             // 🔥 SI ES MIO "O" SI SOY MODERADOR, MUESTRO EL MENÚ DE 3 PUNTOS
             if (esMio || soyMod) {
                 htmlAcciones = `
-                    <div style="position: relative; float: right;">
-                        <button onclick="toggleMenuComentario(${index})" style="background: transparent; border: none; cursor: pointer; color: #64748b; font-size: 1.3rem; padding: 0 4px; font-weight: bold; outline: none;">⋮</button>
-                        
-                        <div id="menu-comentario-${index}" style="display: none; position: absolute; right: 0; top: 100%; background: white; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 10; width: 110px; margin-top: 2px;">
-                            ${esMio ? `<button onclick="editarComentario(${post.id}, ${c.id}, '${c.texto.replace(/'/g, "\\'")}')" style="width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; cursor: pointer; color: #334155; font-size: 0.85rem; border-bottom: 1px solid #f1f5f9;">✏️ Editar</button>` : ''}
-                            <button onclick="borrarComentario(${post.id}, ${c.id})" style="width: 100%; text-align: left; background: none; border: none; padding: 8px 12px; cursor: pointer; color: #ef4444; font-size: 0.85rem;">🗑️ Borrar</button>
+                    <div class="comentario-menu">
+                        <button onclick="toggleMenuComentario(${index})" aria-label="Opciones del comentario">⋮</button>
+                        <div id="menu-comentario-${index}" class="menu-dropdown">
+                            ${esMio ? `<button onclick="editarComentario(${post.id}, ${c.id}, '${c.texto.replace(/'/g, "\\'")}')">Editar</button>` : ''}
+                            <button class="menu-borrar" onclick="borrarComentario(${post.id}, ${c.id})">Borrar</button>
                         </div>
                     </div>
                 `;
@@ -911,15 +829,14 @@ function actualizarVistaModal(post) {
 
             // Burbuja del comentario con la etiqueta inyectada
             contenedorInternoComentarios.innerHTML += `
-                <div style="margin-bottom: 16px; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px; font-family: sans-serif; clear: both;">
-                    
-                    <div style="margin-bottom: 4px;">
+                <div class="comentario">
+                    <div class="comentario-cabeza">
+                        <span class="inicial">${c.autor[0]}</span>
+                        <strong>${c.autor} ${badgeModComentario}</strong>
+                        <small>${tiempoComentario}</small>
                         ${htmlAcciones}
-                        <span style="font-weight: 700; color: #0f172a; font-size: 0.9rem; margin-right: 6px;">${c.autor} ${badgeModComentario}</span> 
-                        <span style="color: #94a3b8; font-size: 0.75rem;">· ${tiempoComentario}</span>
                     </div>
-
-                    <p style="margin: 0; font-size: 0.9rem; color: #334155; line-height: 1.4; word-break: break-word;">${c.texto}</p>
+                    <p>${c.texto}</p>
                 </div>
             `;
         });
@@ -1192,10 +1109,10 @@ function renderizarImagenesExistentes() {
     previewExistentes.innerHTML = "";
     imagenesQueSeQuedan.forEach((url, index) => {
         const div = document.createElement('div');
-        div.style.cssText = "position: relative; width: 65px; height: 65px;";
+        div.className = "miniatura";
         div.innerHTML = `
-            <img src="${url}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 6px; border: 1px solid #ddd;">
-            <button type="button" onclick="eliminarImagenExistente(${index})" style="position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">×</button>
+            <img src="${url}" alt="">
+            <button type="button" onclick="eliminarImagenExistente(${index})" aria-label="Quitar foto">×</button>
         `;
         previewExistentes.appendChild(div);
     });
@@ -1223,66 +1140,19 @@ if(editPostImagesInput) {
     });
 }
 
-// ==========================================
-// 🛡️ GUARDIÁN DE VISITANTES (ACTUALIZADO)
-// ==========================================
-window.mostrarModalVisitante = () => {
-    // Usamos un ID único que no choque con tu CSS tradicional
-    let modal = document.getElementById('modal-visitante-blindado');
-    
-    if (!modal) {
-        modal = document.createElement('div');
-        modal.id = 'modal-visitante-blindado';
-        
-        // Aplicamos !important a absolutamente todo para evitar bloqueos del style.css
-        modal.style.cssText = 'position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; background: rgba(0,0,0,0.7) !important; z-index: 999999 !important; display: flex !important; align-items: center !important; justify-content: center !important;';
-        
-        modal.innerHTML = `
-            <div style="background: white !important; text-align: center !important; padding: 35px !important; border-radius: 15px !important; box-shadow: 0 10px 30px rgba(0,0,0,0.3) !important; max-width: 90% !important; width: 380px !important; display: block !important; visibility: visible !important; opacity: 1 !important;">
-                <div style="font-size: 3.5rem !important; margin-bottom: 15px !important; display: block !important;">🔒</div>
-                <p style="margin-bottom: 25px !important; font-size: 1.15rem !important; color: #1e293b !important; font-weight: bold !important; line-height: 1.5 !important; display: block !important;">
-                    Para hacer esto primero debes iniciar sesión.
-                </p>
-                <div style="display: flex !important; flex-direction: column !important; gap: 10px !important; width: 100% !important;">
-                    <button id="btn-login-visitante" style="background: #3b82f6 !important; color: white !important; border: none !important; padding: 12px !important; border-radius: 8px !important; cursor: pointer !important; font-weight: bold !important; font-size: 1rem !important; display: block !important; width: 100% !important;">
-                        Iniciar Sesión
-                    </button>
-                    <button id="btn-cerrar-visitante" style="background: #cbd5e1 !important; color: #334155 !important; border: none !important; padding: 12px !important; border-radius: 8px !important; cursor: pointer !important; font-weight: bold !important; font-size: 1rem !important; display: block !important; width: 100% !important;">
-                        Continuar como visitante
-                    </button>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(modal);
-
-        // Evento para el botón Continuar como visitante
-        document.getElementById('btn-cerrar-visitante').addEventListener('click', () => {
-            modal.style.setProperty('display', 'none', 'important');
-        });
-
-        // Evento para ir al Login
-        document.getElementById('btn-login-visitante').addEventListener('click', () => {
-            window.location.href = '/index.html'; 
-        });
-    }
-    
-    // Mostramos el modal asegurando el display flex supremo
-    modal.style.setProperty('display', 'flex', 'important');
-};
-
 function renderizarImagenesNuevas() {
     if(!previewNuevas) return;
     previewNuevas.innerHTML = "";
     nuevasImagenesEditar.forEach((file, index) => {
         const reader = new FileReader();
         const div = document.createElement('div');
-        div.style.cssText = "position: relative; width: 65px; height: 65px;";
+        div.className = "miniatura";
         previewNuevas.appendChild(div);
 
         reader.onload = (e) => {
             div.innerHTML = `
-                <img src="${e.target.result}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 6px; border: 2px solid #10b981;">
-                <button type="button" onclick="eliminarImagenNueva(${index})" style="position: absolute; top: -8px; right: -8px; background: #ef4444; color: white; border: none; border-radius: 50%; width: 22px; height: 22px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">×</button>
+                <img src="${e.target.result}" alt="">
+                <button type="button" onclick="eliminarImagenNueva(${index})" aria-label="Quitar foto">×</button>
             `;
         };
         reader.readAsDataURL(file);
@@ -1477,44 +1347,10 @@ document.getElementById('btn-guardar-edicion')?.addEventListener('click', async 
 // AVISO ESTILO CAPTURA DE PANTALLA COMPLETADO
 // ==========================================
 function mostrarAlertaCerrarSesion() {
-    let modalLogout = document.getElementById('modal-logout-confirm');
-
-    if (!modalLogout) {
-        modalLogout = document.createElement('div');
-        modalLogout.id = 'modal-logout-confirm';
-        modalLogout.className = 'alerta-overlay'; 
-        
-        modalLogout.classList.add('activo');
-        modalLogout.style.display = 'flex'; 
-
-        modalLogout.innerHTML = `
-            <div class="alerta-box" style="text-align: center; padding: 25px; border-radius: 15px;">
-                <div class="alerta-icono" style="font-size: 3rem; margin-bottom: 15px;">🚪</div>
-                <p style="margin-bottom: 25px; font-size: 1.1rem; color: #334155;">¿Estás seguro de que deseas cerrar tu sesión?</p>
-                <div style="display: flex; gap: 15px; justify-content: center;">
-                    <button id="btn-cancelar-logout" style="background: #cbd5e1; color: #334155; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s;">Cancelar</button>
-                    <button id="btn-confirmar-logout" style="background: #ef4444; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s;">Cerrar Sesión</button>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(modalLogout);
-
-        // Evento Cancelar
-        document.getElementById('btn-cancelar-logout').addEventListener('click', () => {
-            modalLogout.classList.remove('activo');
-            setTimeout(() => modalLogout.remove(), 300);
-        });
-
-        // Evento Confirmar (¡AQUÍ ESTÁ EL CAMBIO! 🚀)
-        document.getElementById('btn-confirmar-logout').addEventListener('click', () => {
-            // Limpiamos datos
-            localStorage.removeItem('nombreUsuario');
-            localStorage.removeItem('userRole');
-            
-            // Redirección limpia reemplazando el historial del navegador
-            window.location.replace('/index.html');
-        });
-    }
+    AgoraModals.confirm("Cerrar sesión", "¿Seguro que quieres salir de tu cuenta?", "Cerrar sesión", () => {
+        ['nombreUsuario', 'userRole', 'userId'].forEach(k => localStorage.removeItem(k));
+        window.location.replace('/index.html');
+    });
 }
 // =========================================
 //   FILTRO Y BARRA DE BÚSQUEDA (EMA / MEJORADO)
@@ -1526,7 +1362,7 @@ const contenedorPosts = document.getElementById('contenedor-publicaciones') || d
 
 function confirmarBusqueda() {
     const texto = buscador.value.toLowerCase().trim();
-    const publicaciones = document.querySelectorAll('.post'); 
+    const publicaciones = document.querySelectorAll('.card-producto'); 
     let resultadosEncontrados = 0;
 
     if(contenedorPosts) contenedorPosts.style.opacity = '0.3';
@@ -1546,12 +1382,10 @@ function confirmarBusqueda() {
         if (!msjVacio) {
             msjVacio = document.createElement('div');
             msjVacio.id = 'mensaje-sin-resultados';
+            msjVacio.className = 'vacio';
             msjVacio.innerHTML = `
-                <div style="text-align: center; padding: 50px 20px; color: #666; width: 100%;">
-                    <span style="font-size: 4rem; display: block; margin-bottom: 10px;">🕵️‍♂️</span>
-                    <h3 style="margin: 0; color: #613DB7; font-size: 1.5rem;">¡Ups! No encontramos coincidencias</h3>
-                    <p style="margin-top: 10px; font-size: 1rem;">No hay productos ni usuarios que coincidan con "<strong>${texto}</strong>".<br>Intenta buscar con otras palabras.</p>
-                </div>
+                <h3>No encontramos coincidencias</h3>
+                <p>Nada coincide con "<strong></strong>". Prueba con otras palabras.</p>
             `;
             msjVacio.style.display = 'none';
 
@@ -1575,7 +1409,7 @@ function confirmarBusqueda() {
 
 buscador.addEventListener('input', () => {
     const texto = buscador.value.toLowerCase().trim();
-    const publicaciones = document.querySelectorAll('.post');
+    const publicaciones = document.querySelectorAll('.card-producto');
     sugerenciasDiv.innerHTML = ""; 
 
     if (texto.length >= 1) { 
@@ -1598,7 +1432,7 @@ buscador.addEventListener('input', () => {
             encontradas.forEach(palabra => {
                 const item = document.createElement('div');
                 item.className = 'sugerencia-item';
-                item.innerHTML = `<span>🔍</span> ${palabra}`;
+                item.textContent = palabra;
                 
                 item.onclick = () => {
                     buscador.value = palabra; 
@@ -1803,27 +1637,23 @@ if (btnVerBorradores) {
 
             if (borradoresActuales.length === 0) {
                 if (listaBorradoresUl) {
-                    listaBorradoresUl.innerHTML = "<li class='borrador-vacio' style='padding:15px; color:#666;'>No tienes borradores guardados.</li>";
+                    listaBorradoresUl.innerHTML = "<li class='vacio'>No tienes borradores guardados.</li>";
                 }
             } else {
                 borradoresActuales.forEach(borrador => {
                     const li = document.createElement('li');
                     li.className = "borrador-card"; 
-                    li.style.cssText = "display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee;";
                     
                     const descripcionMuestra = borrador.descripcion || borrador.texto || 'Sin descripción disponible';
                     
                     li.innerHTML = `
-                        <div class="borrador-info" style="flex: 1; text-align: left;">
-                            <span class="borrador-icon">✏️</span>
-                            <div class="borrador-textos" style="display:inline-block; margin-left:10px;">
-                                <strong class="borrador-title">${borrador.titulo || 'Sin título'}</strong>
-                                <p class="borrador-desc" style="margin: 5px 0 0 0; color: #666; font-size: 0.9em;">${descripcionMuestra}</p>
-                            </div>
+                        <div class="borrador-textos">
+                            <strong>${borrador.titulo || 'Sin título'}</strong>
+                            <p>${descripcionMuestra}</p>
                         </div>
-                        <div class="borrador-acciones" style="display: flex; gap: 10px;">
-                            <button class="btn-editar-borrador btn-cargar-borrador" data-id="${borrador.id}" style="padding: 6px 12px; cursor: pointer; background: #3b82f6; color: white; border: none; border-radius: 6px; font-weight:500;">Editar</button>
-                            <button class="btn-eliminar-borrador" data-id="${borrador.id}" style="padding: 6px 12px; cursor: pointer; background: #ef4444; color: white; border: none; border-radius: 6px; font-weight:500;">Borrar</button>
+                        <div class="borrador-acciones">
+                            <button class="btn-cargar-borrador" data-id="${borrador.id}">Editar</button>
+                            <button class="btn-eliminar-borrador" data-id="${borrador.id}">Borrar</button>
                         </div>
                     `;
                     if (listaBorradoresUl) listaBorradoresUl.appendChild(li);

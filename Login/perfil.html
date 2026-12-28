@@ -3,41 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Agora - Perfil de Usuario</title>
+    <title>ÁGORA - Perfil</title>
+    <link rel="icon" href="icons/logo.png">
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="perfil-body-moderno">
+<body>
+    <a href="publicaciones.html" class="btn btn-suave volver">← Volver al muro</a>
+    <div class="perfil-portada"></div>
 
-    <a href="publicaciones.html" style="position: absolute; top: 20px; left: 20px; color: white; text-decoration: none; font-weight: bold; background: rgba(0,0,0,0.3); padding: 8px 15px; border-radius: 20px; z-index: 10; backdrop-filter: blur(5px);">
-        ← Volver al Muro
-    </a>
-
-    <div class="perfil-banner-marino"></div>
-
-    <div class="perfil-contenedor-max">
-        
-        <div class="perfil-tarjeta-horizontal">
-    
+    <main class="perfil-contenedor-max">
+        <section class="perfil-tarjeta">
             <div class="foto-wrapper-editable">
-                <img id="avatar-img" src="ruta/a/tu/imagen.png" class="avatar-moderno" alt="Foto de perfil">
-                
-                <label for="foto-input" id="btn-lapicito" class="edit-pic-overlay" style="display: none;">
-                    ✏️
-                </label>
+                <img id="avatar-img" src="icons/AgoraICON.jpeg" class="avatar-moderno" alt="Foto de perfil">
+                <label for="foto-input" id="btn-lapicito" class="edit-pic-overlay" style="display: none;">Cambiar</label>
                 <input type="file" id="foto-input" accept="image/*" style="display: none;">
             </div>
 
             <div class="perfil-col-info">
-                
-                <h2 id="vista-nombre" class="nombre-moderno">Uriel</h2>
-                <input type="text" id="edit-nombre" class="input-perfil-edit" value="Uriel" style="display: none;">
+                <h1 id="vista-nombre" class="nombre-moderno"></h1>
+                <input type="text" id="edit-nombre" class="input-perfil-edit" aria-label="Nombre" maxlength="100" style="display: none;">
 
-                <p id="vista-bio" class="bio-moderna">¡Hola! Bienvenido a mi perfil. chavales</p>
-                <textarea id="edit-bio" class="input-perfil-edit" style="display: none; resize: none; height: 60px;">¡Hola! Bienvenido a mi perfil. chavales</textarea>
+                <p id="vista-bio" class="bio-moderna"></p>
+                <textarea id="edit-bio" class="input-perfil-edit" aria-label="Biografía" maxlength="500" rows="2" style="display: none;"></textarea>
 
                 <div class="ubicacion-container">
-                    📍 <span id="vista-ubicacion">Colima, Municipio...</span>
-                    
+                    <span id="vista-ubicacion"></span>
                     <div id="edit-ubicacion" style="display: none;" class="edit-ubi-group">
                         <select id="select-estado" class="input-perfil-edit">
                             <option value="">Selecciona un estado</option>
@@ -75,7 +65,7 @@
                             <option value="Zacatecas">Zacatecas</option>
                         </select>
 
-                        <select id="select-municipio" class="input-perfil-edit" disabled>
+                        <select id="select-municipio" class="input-perfil-edit" aria-label="Municipio" disabled>
                             <option value="">Selecciona un municipio</option>
                         </select>
                     </div>
@@ -83,37 +73,27 @@
             </div>
 
             <div class="perfil-acciones">
-                <button id="btn-editar-perfil" class="btn-detalles">✏️ Editar Perfil</button>
-                <button id="btn-guardar-cambios" class="btn-contactar-oscuro" style="display: none;">💾 Guardar Cambios</button>
-                <button id="btn-chatear" class="btn-contactar-oscuro" style="display: none;">💬 Chatear</button>
+                <button id="btn-editar-perfil" class="btn btn-azul" style="display: none;">Editar perfil</button>
+                <button id="btn-guardar-cambios" class="btn btn-principal" style="display: none;">Guardar cambios</button>
+                <button id="btn-chatear" class="btn btn-principal" style="display: none;">Chatear</button>
             </div>
+        </section>
 
+        <h2>Publicaciones</h2>
+        <div id="contenedor-publicaciones-perfil">
+            <p class="vacio">Cargando publicaciones...</p>
         </div>
+    </main>
 
-        <div class="perfil-seccion-tabs">
-            <span class="tab-pildora">Publicaciones</span>
-        </div>
-
-        <div class="grid-productos-moderno" id="contenedor-publicaciones-perfil">
-            <p style="text-align: center; color: gray; grid-column: 1 / -1; padding: 2rem; width: 100%;">Cargando publicaciones...</p>
-        </div>
-    </div>
-
-    <div id="modal-publicacion-perfil" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.8); z-index: 9999; justify-content: center; align-items: center;">
-        <div style="display: flex; width: 85%; height: 85%; max-width: 1200px; background-color: #fff; border-radius: 8px; overflow: hidden; position: relative;">
-            
-            <button onclick="cerrarModalPerfil()" style="position: absolute; top: 15px; right: 20px; background: rgba(0,0,0,0.5); color: white; border: none; border-radius: 50%; width: 35px; height: 35px; font-size: 1.2rem; font-weight: bold; cursor: pointer; z-index: 10000; display: flex; align-items: center; justify-content: center;">×</button>
-
-            <div style="flex: 1.4; background-color: #1e293b; display: flex; align-items: center; justify-content: center; position: relative; height: 100%;">
-                <img id="perfil-modal-img" src="" alt="Imagen de la publicación" style="max-width: 100%; max-height: 100%; object-fit: contain;">
-                
-                <button id="btn-prev-perfil" style="position: absolute; left: 15px; background: rgba(0,0,0,0.4); border: none; color: white; font-size: 2rem; padding: 10px; cursor: pointer; border-radius: 4px; display: none;">‹</button>
-                <button id="btn-next-perfil" style="position: absolute; right: 15px; background: rgba(0,0,0,0.4); border: none; color: white; font-size: 2rem; padding: 10px; cursor: pointer; border-radius: 4px; display: none;">›</button>
+    <div id="modal-publicacion-perfil" class="velo" style="display: none;">
+        <div class="fb-modal-container">
+            <button onclick="cerrarModalPerfil()" class="cerrar fb-close-btn" aria-label="Cerrar">&times;</button>
+            <div class="fb-modal-image-section">
+                <img id="perfil-modal-img" src="" alt="Foto de la publicación">
+                <button id="btn-prev-perfil" class="fb-nav-arrow flecha-izq" aria-label="Foto anterior" style="display: none;">❮</button>
+                <button id="btn-next-perfil" class="fb-nav-arrow flecha-der" aria-label="Foto siguiente" style="display: none;">❯</button>
             </div>
-
-            <div id="perfil-sidebar-comments" style="flex: 1; display: flex; flex-direction: column; height: 100%; background-color: #ffffff; border-left: 1px solid #e2e8f0; overflow-y: auto;">
-                </div>
-
+            <div id="perfil-sidebar-comments" class="fb-sidebar-comments"></div>
         </div>
     </div>
 

@@ -3,47 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Agora Chat</title>
-    <link rel="stylesheet" href="chat.css">
+    <title>ÁGORA - Chat</title>
+    <link rel="icon" href="icons/logo.png">
+    <link rel="stylesheet" href="style.css">
 </head>
-<body>
-    <a href="publicaciones.html" style="
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    color: white;
-    text-decoration: none;
-    font-weight: bold;
-    background: rgba(0,0,0,0.3);
-    padding: 8px 15px;
-    border-radius: 20px;
-    z-index: 9999;
-    backdrop-filter: blur(5px);
-">
-    ← Volver al Muro
-</a>
-
-    <div id="chat-container">
+<body class="chat-body">
+    <main id="chat-container">
         <header>
-            <a href="javascript:history.back()" class="perfil-link" title="Volver">
-                <div class="avatar">👤</div>
-                <div class="user-info">
-                    <h3 id="nombre-chat-header">Contacto</h3>
-                    <p>En línea</p>
-                </div>
-            </a>
+            <span class="inicial" id="inicial-chat">?</span>
+            <h1 id="nombre-chat-header">Contacto</h1>
+            <a href="publicaciones.html" class="btn btn-suave">Volver al muro</a>
         </header>
-
-        <div id="chat-window">
-            </div>
-
+        <div id="chat-window" aria-live="polite"></div>
         <form id="input-form">
-            <input id="input-msg" autocomplete="off" placeholder="Escribe un mensaje..." />
-            <button id="send-btn" type="submit">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-            </button>
+            <input id="input-msg" autocomplete="off" placeholder="Escribe un mensaje..." aria-label="Mensaje">
+            <button id="send-btn" type="submit" class="btn btn-principal">Enviar</button>
         </form>
-    </div>
+    </main>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
@@ -53,6 +29,7 @@
         
         if (usuarioDestino) {
             document.getElementById('nombre-chat-header').textContent = usuarioDestino;
+            document.getElementById('inicial-chat').textContent = usuarioDestino[0];
             document.title = "Chat con " + usuarioDestino;
         }
 

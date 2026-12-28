@@ -2,184 +2,72 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Agora OS - Panel de Comando</title>
-    <style>
-        :root { --bg: #0f172a; --card: #1e293b; --accent: #38bdf8; --text: #f8fafc; }
-        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
-        .container { max-width: 1100px; margin: 0 auto; }
-        
-        .header-admin { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        
-        .online-badge { background: #0ea5e9; padding: 8px 20px; border-radius: 20px; font-size: 14px; 
-            font-weight: bold; 
-            display: flex; 
-            align-items: center;
-            box-shadow: 0 0 15px rgba(56, 189, 248, 0.2); 
-        }
-
-        .dot {
-            height: 10px;
-            width: 10px;
-            background-color: #22c55e;
-            border-radius: 50%;
-            display: inline-block;
-            margin-right: 10px;
-            box-shadow: 0 0 0 rgba(34, 197, 94, 0.4);
-            animation: pulse 2s infinite;
-        }
-
-        @keyframes pulse {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-        }
-
-        .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #334155; padding-bottom: 10px; overflow-x: auto;}
-        .tab-btn { background: none; border: none; color: #94a3b8; padding: 10px 20px; cursor: pointer; font-weight: bold; border-radius: 8px; transition: 0.3s; white-space: nowrap; }
-        .tab-btn.active { background: var(--accent); color: var(--bg); }
-        .tab-btn:hover:not(.active) { background: #334155; color: white; }
-
-        .tab-content { display: none; background: var(--card); border-radius: 12px; padding: 20px; border: 1px solid #334155; min-height: 400px; }
-        .tab-content.active { display: block; animation: fadeIn 0.3s; }
-
-        .log-row { padding: 12px; border-bottom: 1px solid #334155; font-size: 13px; display: flex; gap: 15px; align-items: center; }
-        .log-row:hover { background: #1e293b; }
-        .log-time { color: #64748b; min-width: 90px; font-family: monospace; }
-        .log-user { color: var(--accent); font-weight: bold; min-width: 150px; }
-        .log-desc { flex-grow: 1; }
-        .log-badge { padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: bold; background: #334155; color: #cbd5e1; text-transform: uppercase; }
-
-        .log-row.peligro { background-color: rgba(239, 68, 68, 0.15); border-left: 4px solid #ef4444; }
-        .log-row.peligro:hover { background-color: rgba(239, 68, 68, 0.25); }
-        .log-row.peligro .log-time { color: #fca5a5; }
-        .log-row.peligro .log-user { color: #ef4444; }
-        .log-row.peligro .log-desc { color: #f87171; }
-        .log-row.peligro .log-badge { background: #ef4444; color: white; }
-
-        /* Estilos para Aprobaciones */
-        .card-aprobacion { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 15px; border-radius: 8px; border: 1px solid #334155; margin-bottom: 10px; }
-        .btn-aprobar { background: #10b981; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
-        .btn-rechazar { background: #ef4444; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
-
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-        /* 🔥 ESTILOS DE LA NUEVA MODAL GLOBAL 🔥 */
-        .modal-custom-overlay {
-            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(4px); z-index: 9999;
-            align-items: center; justify-content: center;
-        }
-        .modal-custom-box {
-            background: #1e293b; padding: 24px; border-radius: 16px; border: 1px solid #334155;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.5); text-align: center; max-width: 400px; width: 90%;
-            animation: modalPopIn 0.2s ease-out;
-        }
-        @keyframes modalPopIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-        .modal-custom-icon { font-size: 3.5rem; margin-bottom: 12px; }
-        .modal-custom-box h3 { margin: 0 0 8px 0; color: #f8fafc; font-size: 1.3rem; }
-        .modal-custom-box p { color: #94a3b8; margin-bottom: 20px; font-size: 0.95rem; line-height: 1.5; }
-        .modal-custom-input {
-            width: 100%; padding: 12px; background: #0f172a; border: 1px solid #334155; 
-            color: white; border-radius: 8px; margin-bottom: 20px; font-size: 1rem; box-sizing: border-box; text-align: center;
-        }
-        .modal-custom-input:focus { outline: 2px solid #38bdf8; }
-        .modal-custom-actions { display: flex; gap: 12px; justify-content: center; }
-        .btn-modal-cancel { background: #334155; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; width: 100%; }
-        .btn-modal-cancel:hover { background: #475569; }
-        .btn-modal-accept { background: #38bdf8; color: #0f172a; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s; width: 100%; }
-        .btn-modal-accept:hover { background: #0ea5e9; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ÁGORA - Administración</title>
+    <link rel="icon" href="icons/logo.png">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <div class="header-admin">
-            <h1 style="color: var(--accent); margin:0;">AGORA COMMAND CENTER 🛰️</h1>
-            <div class="online-badge">
-                <span class="dot"></span>
-                USUARIOS ONLINE: <span id="user-online-count" style="margin-left: 5px;">1</span>
-            </div>
-        </div>
-        
+    <header class="barra barra-panel">
+        <div class="marca"><img src="icons/logo.png" alt="">ÁGORA</div>
+        <a href="index.html" onclick="cerrarSesion()" class="btn btn-suave">Cerrar sesión</a>
+    </header>
+
+    <main class="panel">
+        <h1>Administración</h1>
+
         <div class="tabs">
-            <button class="tab-btn active" onclick="openTab(event, 'tab-posts')">Publicaciones</button>
+            <button class="tab-btn active" onclick="openTab(event, 'tab-aprobaciones')">Por aprobar</button>
+            <button class="tab-btn" onclick="openTab(event, 'tab-posts')">Publicaciones</button>
             <button class="tab-btn" onclick="openTab(event, 'tab-comentarios')">Comentarios</button>
-            <button class="tab-btn" onclick="openTab(event, 'tab-registros')">Nuevos Usuarios</button>
-            <button class="tab-btn" onclick="openTab(event, 'tab-logins')">Inicios Sesión</button>
-            <button class="tab-btn" onclick="openTab(event, 'tab-aprobaciones')" style="color: #fcd34d;">⚠️ Por Aprobar</button>
+            <button class="tab-btn" onclick="openTab(event, 'tab-registros')">Registros</button>
+            <button class="tab-btn" onclick="openTab(event, 'tab-logins')">Accesos</button>
         </div>
 
-        <div id="tab-posts" class="tab-content active">
-            <h3>Actividad de Publicaciones (Nuevas, Ventas, Borrados)</h3>
-            <div id="log-posts"></div>
+        <div id="tab-aprobaciones" class="tab-content active">
+            <div class="online-badge" style="float: right;"><span class="dot"></span><span><span id="user-online-count">0</span> en línea</span></div>
+            <h3 style="margin-top: 0;">Cuentas</h3>
+            <div id="lista-aprobaciones"></div>
+            <h3>Publicaciones</h3>
+            <div id="lista-publicaciones-pendientes"></div>
+            <h3>Eliminaciones pedidas por moderadores</h3>
+            <div id="lista-borrados-pendientes"></div>
         </div>
+        <div id="tab-posts" class="tab-content"><h3>Actividad de publicaciones</h3><div id="log-posts"></div></div>
+        <div id="tab-comentarios" class="tab-content"><h3>Actividad de comentarios</h3><div id="log-comentarios"></div></div>
+        <div id="tab-registros" class="tab-content"><h3>Solicitudes de registro</h3><div id="log-registros"></div></div>
+        <div id="tab-logins" class="tab-content"><h3>Inicios de sesión</h3><div id="log-logins"></div></div>
+    </main>
 
-        <div id="tab-comentarios" class="tab-content">
-            <h3>Actividad de Comentarios</h3>
-            <div id="log-comentarios"></div>
-        </div>
-
-        <div id="tab-registros" class="tab-content">
-            <h3>Registros de Cuentas</h3>
-            <div id="log-registros"></div>
-        </div>
-
-        <div id="tab-logins" class="tab-content">
-            <h3>Historial de Accesos</h3>
-            <div id="log-logins"></div>
-        </div>
-
-        <div id="tab-aprobaciones" class="tab-content">
-            <h3>Cuentas Pendientes de Aprobación</h3>
-            <div id="lista-aprobaciones">Cargando cuentas pendientes...</div>
-            
-            <hr style="border: 1px solid #334155; margin: 25px 0;">
-            
-            <h3>Publicaciones en Revisión</h3>
-            <div id="lista-publicaciones-pendientes">Cargando publicaciones...</div>
-
-            <hr style="border: 1px solid #334155; margin: 25px 0;">
-            
-            <h3 style="color: #ef4444;">🚨 Solicitudes de Eliminación (Moderadores)</h3>
-            <div id="lista-borrados-pendientes">Cargando solicitudes...</div>
-        </div>
-
-        <div id="modal-preview" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:1000; align-items:center; justify-content:center;">
-            <div style="background:var(--card); padding:25px; border-radius:12px; width:90%; max-width:600px; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.5); max-height: 90vh; overflow-y: auto;">
-                <h2 id="preview-titulo" style="color:var(--accent); margin-top:0;"></h2>
-                <p style="color:#94a3b8; font-size: 14px;">Autor: <strong id="preview-autor" style="color:white;"></strong></p>
-                
-                <div style="text-align: center; margin: 15px 0; background: #0f172a; border-radius: 8px; padding: 10px;">
-                    <img id="preview-imagen" src="" alt="Imagen de la publicación" style="max-width: 100%; max-height: 250px; border-radius: 4px; display: none; margin: 0 auto;">
-                    <p id="preview-no-img" style="color: #64748b; font-style: italic; display: none; margin: 0;">Sin imagen adjunta</p>
-                </div>
-
-                <h2 style="color:#10b981; margin: 10px 0;">$<span id="preview-precio"></span></h2>
-                
-                <div style="background:#0f172a; padding:15px; border-radius:8px; margin:15px 0; color: #cbd5e1;" id="preview-desc"></div>
-                
-                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
-                    <button onclick="cerrarPreview()" style="background:#475569; color:white; border:none; padding:10px 15px; border-radius:8px; cursor:pointer; font-weight:bold;">Cerrar Vista</button>
-                    <button id="btn-preview-rechazar" class="btn-rechazar" style="padding:10px 15px; border-radius:8px; border: none; cursor: pointer; color: white; font-weight: bold;">❌ Rechazar</button>
-                    <button id="btn-preview-aprobar" class="btn-aprobar" style="padding:10px 15px; border-radius:8px; border: none; cursor: pointer; color: white; font-weight: bold;">✅ Aprobar</button>
-                </div>
+    <div id="modal-preview" class="velo" style="display: none;">
+        <div class="caja caja-ancha">
+            <div class="caja-titulo">
+                <h2 id="preview-titulo"></h2>
+                <button class="cerrar" onclick="cerrarPreview()" aria-label="Cerrar">&times;</button>
             </div>
-        </div>
-
-        <div style="margin-top: 20px; display: flex; gap: 10px; align-items: center;">
-            <button id="btn-vaciar" onclick="vaciarMuroSeguro()" style="background:#ef4444; color:white; border:none; padding:15px 25px; border-radius:8px; cursor:pointer; font-weight:bold; flex: 2;">🚨 VACIAR PÁGINA</button>
-            <a href="index.html" onclick="cerrarSesion()" style="background:#475569; color:white; text-decoration:none; padding:15px; border-radius:8px; text-align:center; flex: 1; font-weight: bold;">Cerrar Sesión</a>
+            <span class="card-precio">$<span id="preview-precio"></span></span>
+            <div class="preview-foto">
+                <img id="preview-imagen" src="" alt="Foto de la publicación" style="display: none;">
+                <span id="preview-no-img" style="display: none;">Sin foto</span>
+            </div>
+            <div id="preview-desc"></div>
+            <small>Publicado por <strong id="preview-autor"></strong></small>
+            <div class="acciones">
+                <button id="btn-preview-rechazar" class="btn btn-suave">Rechazar</button>
+                <button id="btn-preview-aprobar" class="btn btn-azul">Aprobar</button>
+            </div>
         </div>
     </div>
 
-    <div id="modalGlobalCustom" class="modal-custom-overlay">
-        <div class="modal-custom-box">
-            <div class="modal-custom-icon" id="mc-icon">❓</div>
-            <h3 id="mc-title">Título</h3>
-            <p id="mc-message">Mensaje</p>
-            <input type="text" id="mc-input" class="modal-custom-input" style="display: none;" autocomplete="off" placeholder="Escribe aquí...">
-            <div class="modal-custom-actions">
-                <button id="mc-btn-cancel" class="btn-modal-cancel">Cancelar (Esc)</button>
-                <button id="mc-btn-accept" class="btn-modal-accept">Aceptar (Enter)</button>
+    <div id="modalGlobalCustom" class="velo" style="display: none;">
+        <div class="caja caja-centrada">
+            <div class="icono-aviso" id="mc-icon"></div>
+            <h3 id="mc-title"></h3>
+            <p id="mc-message"></p>
+            <input type="text" id="mc-input" style="display: none;" autocomplete="off">
+            <div class="acciones">
+                <button id="mc-btn-cancel" class="btn btn-suave">Cancelar</button>
+                <button id="mc-btn-accept" class="btn btn-azul">Aceptar</button>
             </div>
         </div>
     </div>
@@ -205,17 +93,12 @@
             if (tipo === 'alert') {
                 inputField.style.display = 'none';
                 btnCancel.style.display = 'none';
-                btnAccept.style.width = '100%';
             } else if (tipo === 'confirm') {
                 inputField.style.display = 'none';
                 btnCancel.style.display = 'block';
-                btnAccept.style.width = '50%';
-                btnCancel.style.width = '50%';
             } else if (tipo === 'prompt') {
                 inputField.style.display = 'block';
                 btnCancel.style.display = 'block';
-                btnAccept.style.width = '50%';
-                btnCancel.style.width = '50%';
                 setTimeout(() => inputField.focus(), 100);
             }
 
@@ -291,17 +174,14 @@
                 const pendientes = data.usuarios || []; 
                 const contenedor = document.getElementById('lista-aprobaciones');
                 if (pendientes.length === 0) {
-                    contenedor.innerHTML = "<p style='color:#64748b; padding:10px;'>No hay cuentas pendientes. 🎉</p>";
+                    contenedor.innerHTML = "<p class='nada'>No hay cuentas pendientes.</p>";
                 } else {
                     contenedor.innerHTML = pendientes.map(user => `
                         <div class="card-aprobacion">
-                            <div>
-                                <strong style="color: var(--accent); font-size: 1.1rem;">${user.nombre}</strong>
-                                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">Correo: ${user.correo}</div>
-                            </div>
-                            <div style="display: flex; gap: 8px;">
-                                <button class="btn-aprobar" onclick="gestionarCuenta(${user.id}, 'aprobado')">✅ Aprobar</button>
-                                <button class="btn-rechazar" onclick="gestionarCuenta(${user.id}, 'rechazado')">❌ Rechazar</button>
+                            <div><strong>${user.nombre}</strong><small>${user.correo}</small></div>
+                            <div class="card-botones">
+                                <button class="btn btn-suave" onclick="gestionarCuenta(${user.id}, 'rechazado')">Rechazar</button>
+                                <button class="btn btn-azul" onclick="gestionarCuenta(${user.id}, 'aprobado')">Aprobar</button>
                             </div>
                         </div>
                     `).join('');
@@ -312,19 +192,15 @@
                 const contenedorPosts = document.getElementById('lista-publicaciones-pendientes');
                 
                 if (arrayPublicacionesPendientes.length === 0) {
-                    contenedorPosts.innerHTML = "<p style='color:#64748b; padding:10px;'>No hay publicaciones en revisión. 🎉</p>";
+                    contenedorPosts.innerHTML = "<p class='nada'>No hay publicaciones en revisión.</p>";
                 } else {
                     contenedorPosts.innerHTML = arrayPublicacionesPendientes.map(post => `
                         <div class="card-aprobacion">
-                            <div>
-                                <strong style="color: #fcd34d; font-size: 1.1rem;">${post.titulo || 'Sin título'}</strong>
-                                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">Por: ${post.autor} | Precio: $${post.precio}</div>
-                            </div>
-                            <div style="display: flex; gap: 8px;">
-                                <button style="background:#3b82f6; color:white; border:none; padding:8px 12px; border-radius:4px; cursor:pointer; font-weight:bold;" 
-                                    onclick="abrirPreview(${post.id})">👁️ Ver Post</button>
-                                <button class="btn-aprobar" onclick="gestionarPublicacion(${post.id}, 'aprobado')">✅</button>
-                                <button class="btn-rechazar" onclick="gestionarPublicacion(${post.id}, 'rechazado')">❌</button>
+                            <div><strong>${post.titulo || 'Sin título'}</strong><small>${post.autor} · $${Number(post.precio).toLocaleString('en-US')}</small></div>
+                            <div class="card-botones">
+                                <button class="btn btn-suave" onclick="abrirPreview(${post.id})">Ver</button>
+                                <button class="btn btn-suave" onclick="gestionarPublicacion(${post.id}, 'rechazado')">Rechazar</button>
+                                <button class="btn btn-azul" onclick="gestionarPublicacion(${post.id}, 'aprobado')">Aprobar</button>
                             </div>
                         </div>
                     `).join('');
@@ -335,21 +211,19 @@
                 const contenedorBorrados = document.getElementById('lista-borrados-pendientes');
                 
                 if (arrayBorradosPendientes.length === 0) {
-                    contenedorBorrados.innerHTML = "<p style='color:#64748b; padding:10px;'>No hay solicitudes de eliminación. 🎉</p>";
+                    contenedorBorrados.innerHTML = "<p class='nada'>No hay solicitudes de eliminación.</p>";
                 } else {
                     contenedorBorrados.innerHTML = arrayBorradosPendientes.map(solicitud => `
-                        <div class="card-aprobacion" style="border-color: #ef4444;">
-                            <div style="flex: 1;">
-                                <strong style="color: #ef4444; font-size: 1.1rem;">Post ID: ${solicitud.id} - ${solicitud.titulo || 'Sin título'}</strong>
-                                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 4px;">Mod: <strong style="color: #fcd34d;">${solicitud.moderador || solicitud.mod_solicitante || 'Desconocido'}</strong></div>
-                                <div style="font-size: 0.95rem; color: #cbd5e1; margin-top: 8px; background: rgba(239, 68, 68, 0.1); padding: 8px; border-radius: 6px;">
-                                    " ${solicitud.motivo || solicitud.motivo_borrado || 'Sin motivo especificado'} "
-                                </div>
+                        <div class="card-aprobacion">
+                            <div>
+                                <strong>${solicitud.titulo || 'Sin título'}</strong>
+                                <small>De ${solicitud.autor}. La pidió ${solicitud.mod_solicitante || 'un moderador'}.</small>
+                                <blockquote>${solicitud.motivo_borrado || 'Sin motivo especificado'}</blockquote>
                             </div>
-                            <div style="display: flex; gap: 8px; flex-direction: column; margin-left: 15px;">
-                                <button style="background:#3b82f6; color:white; border:none; padding:8px; border-radius:4px; cursor:pointer; font-weight:bold;" onclick="abrirPreviewBorrado(${solicitud.id})">👁️ Ver Post</button>
-                                <button class="btn-aprobar" style="background:#ef4444;" onclick="gestionarBorrado(${solicitud.id}, 'aprobar')">🗑️ Aprobar Borrado</button>
-                                <button class="btn-rechazar" style="background:#475569;" onclick="gestionarBorrado(${solicitud.id}, 'rechazar')">↩️ Restaurar</button>
+                            <div class="card-botones">
+                                <button class="btn btn-suave" onclick="abrirPreviewBorrado(${solicitud.id})">Ver</button>
+                                <button class="btn btn-suave" onclick="gestionarBorrado(${solicitud.id}, 'rechazar')">Conservar</button>
+                                <button class="btn btn-peligro" onclick="gestionarBorrado(${solicitud.id}, 'aprobar')">Eliminar</button>
                             </div>
                         </div>
                     `).join('');
@@ -357,7 +231,7 @@
 
             } catch (e) {
                 console.error("Error:", e);
-                document.getElementById('lista-aprobaciones').innerHTML = "<p style='color:#ef4444;'>Error de conexión.</p>";
+                document.getElementById('lista-aprobaciones').innerHTML = "<p class='nada'>Error de conexión.</p>";
             }
         }
 
@@ -403,12 +277,11 @@
             const btnAprobar = document.getElementById('btn-preview-aprobar');
             const btnRechazar = document.getElementById('btn-preview-rechazar');
             
-            btnAprobar.innerText = "✅ Aprobar";
-            btnAprobar.style.background = "#10b981";
+            btnAprobar.innerText = "Aprobar";
+            btnAprobar.className = "btn btn-azul";
             btnAprobar.onclick = () => { cerrarPreview(); gestionarPublicacion(idPost, 'aprobado'); };
             
-            btnRechazar.innerText = "❌ Rechazar";
-            btnRechazar.style.background = "#ef4444";
+            btnRechazar.innerText = "Rechazar";
             btnRechazar.onclick = () => { cerrarPreview(); gestionarPublicacion(idPost, 'rechazado'); };
         }
 
@@ -422,12 +295,11 @@
             const btnAprobar = document.getElementById('btn-preview-aprobar');
             const btnRechazar = document.getElementById('btn-preview-rechazar');
             
-            btnAprobar.innerText = "🗑️ Aprobar Borrado";
-            btnAprobar.style.background = "#ef4444";
+            btnAprobar.innerText = "Eliminar";
+            btnAprobar.className = "btn btn-peligro";
             btnAprobar.onclick = () => { cerrarPreview(); gestionarBorrado(idPost, 'aprobar'); };
             
-            btnRechazar.innerText = "↩️ Restaurar";
-            btnRechazar.style.background = "#475569";
+            btnRechazar.innerText = "Conservar";
             btnRechazar.onclick = () => { cerrarPreview(); gestionarBorrado(idPost, 'rechazar'); };
         }
 
@@ -512,34 +384,6 @@
             });
         }
 
-        function vaciarMuroSeguro() {
-            mostrarModal('confirm', '¡PELIGRO!', '¿Estás seguro de BORRAR todas las publicaciones? Esta acción no se puede deshacer.', '🚨', (confirmado) => {
-                if (!confirmado) return;
-                
-                mostrarModal('prompt', 'Verificación de Seguridad', 'Ingresa la palabra CONFIRMAR para proceder:', '🔐', async (input) => {
-                    if (input === "CONFIRMAR") {
-                        try {
-                            const res = await fetch('/limpiar-servidor', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ confirmacion: "CONFIRMAR" })
-                            });
-                            if (res.ok) {
-                                mostrarModal('alert', 'Completado', 'Sistema limpiado exitosamente.', '✅');
-                                cargarData();
-                            } else {
-                                mostrarModal('alert', 'Error', 'Error al procesar la limpieza.', '❌');
-                            }
-                        } catch (e) {
-                            mostrarModal('alert', 'Error Crítico', 'Error de conexión al intentar vaciar el servidor.', '🔌');
-                        }
-                    } else if (input !== null) {
-                        mostrarModal('alert', 'Cancelado', 'Palabra incorrecta. Operación de borrado cancelada.', '🛑');
-                    }
-                });
-            });
-        }
-
         // ==========================================
         // CARGA DE LOGS Y ACTIVIDAD DEL PANEL
         // ==========================================
@@ -564,7 +408,7 @@
         function renderLogs(id, lista) {
             const container = document.getElementById(id);
             if (lista.length === 0) { 
-                container.innerHTML = "<p style='color:#64748b; padding:20px;'>Sin actividad registrada.</p>"; 
+                container.innerHTML = "<p class='nada'>Sin actividad registrada.</p>"; 
                 return; 
             }
             
@@ -583,6 +427,7 @@
 
         setInterval(cargarData, 3000);
         cargarData();
+        cargarCuentasPendientes();
     </script>
 </body>
 </html>

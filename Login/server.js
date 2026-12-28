@@ -194,6 +194,23 @@ app.post('/register', (req, res) => {
         }
     );
 });
+app.post('/login', (req, res) => {
+    const { email, password } = req.body;
+
+    db.query('SELECT * FROM usuarios WHERE correo = ?', [email], (err, results) => {
+        if (err) return res.status(500).json({ message: "Error en el servidor" });
+        if (results.length === 0) return res.status(401).json({ error: 'wrong_email' });
+
+        const u = results[0];
+        if (u.contrasena !== password) return res.status(401).json({ error: 'wrong_password' });
+        if (u.estado_aprobacion === 'pendiente') return res.status(403).json({ error: 'pending_approval' });
+        if (u.estado_aprobacion === 'rechazado') return res.status(403).json({ error: 'account_rejected' });
+
+        registrarEvento(u.nombre, u.rol, "Inicio de Sesión");
+        res.json({ role: u.rol, nombre: u.nombre, id: u.id });
+    });
+});
+
  // ======================
 // 🔐 RECUPERACIÓN DE CONTRASEÑA (CORREGIDO)
 // ======================
@@ -345,7 +362,7 @@ app.get('/api/publicaciones/usuario/:nombre', (req, res) => {
     const sql = `SELECT p.* FROM publicaciones p JOIN usuarios u ON p.id_usuario = u.id WHERE u.nombre = ? AND p.estado_aprobacion = 'aprobado' ORDER BY p.fecha_publicacion DESC`;
     db.query(sql, [req.params.nombre], (err, posts) => {
         if (err) return res.status(500).json({ message: "Error" });
-        db.query(`SELECT c.*, u.nombre AS autor, u.rol AS autor_rol FROM comentarios c JOIN usuarios u ON c.id_usuario = u.id ORDER BY c.fecha ASC`, (err, comments) => {
+        db.query(`SELECT c.*, c.comentario AS texto, u.nombre AS autor, u.rol AS autor_rol FROM comentarios c JOIN usuarios u ON c.id_usuario = u.id ORDER BY c.fecha ASC`, (err, comments) => {
             if (err) return res.status(500).json({ message: "Error cargando comentarios" });
             
             res.json(posts.map(p => {
@@ -399,7 +416,7 @@ app.post('/publicar', upload.array('imagenes', 5), (req, res) => {
 app.get('/get-posts', (req, res) => {
     db.query(`SELECT p.*, u.nombre AS autor, u.rol AS autor_rol FROM publicaciones p JOIN usuarios u ON p.id_usuario = u.id WHERE p.estado_aprobacion = 'aprobado' ORDER BY p.fecha_publicacion DESC`, (err, posts) => {
         if (err) return res.status(500).send(err);
-        db.query(`SELECT c.*, u.nombre AS autor, u.rol AS autor_rol FROM comentarios c JOIN usuarios u ON c.id_usuario = u.id ORDER BY c.fecha ASC`, (err, comments) => {
+        db.query(`SELECT c.*, c.comentario AS texto, u.nombre AS autor, u.rol AS autor_rol FROM comentarios c JOIN usuarios u ON c.id_usuario = u.id ORDER BY c.fecha ASC`, (err, comments) => {
             if (err) return res.status(500).send(err);
 
             res.json(posts.map(p => {
@@ -499,6 +516,81 @@ app.post('/editar-post', upload.array('imagenes', 5), (req, res) => {
         });
     });
 });
+// ==========================================
+// 💬 COMENTARIOS
+// ==========================================
+app.post('/comentar', (req, res) => {
+    const { postId, id_usuario, textoComentario } = req.body;
+    if (!textoComentario) return res.status(400).json({ message: "Comentario vacío" });
+
+    db.query('INSERT INTO comentarios (id_publicacion, id_usuario, comentario) VALUES (?, ?, ?)', [postId, id_usuario, textoComentario], (err, result) => {
+        if (err) {
+            console.error("❌ Error SQL al comentar:", err);
+            return res.status(500).json({ message: "Error en el servidor" });
+        }
+        registrarEvento(req.body.autor, "user", "Comentario nuevo", `Post ID: ${postId}`);
+        res.json({ message: "Añadido correctamente", id: result.insertId });
+    });
+});
+
+app.post('/editar-comentario', (req, res) => {
+    const { idComentario, nuevoTexto, id_usuario } = req.body;
+    if (!nuevoTexto) return res.status(400).json({ message: "Comentario vacío" });
+
+    db.query('UPDATE comentarios SET comentario = ? WHERE id = ? AND id_usuario = ?', [nuevoTexto, idComentario, id_usuario], (err, result) => {
+        if (err || result.affectedRows === 0) return res.status(403).json({ message: "No se pudo editar" });
+        res.json({ message: "Comentario editado" });
+    });
+});
+
+// Lo borra su autor, un moderador o el administrador
+app.post('/borrar-comentario', (req, res) => {
+    const { idComentario, id_usuario } = req.body;
+    const sql = `DELETE FROM comentarios WHERE id = ? AND (id_usuario = ? OR
+                 EXISTS (SELECT 1 FROM usuarios WHERE id = ? AND rol IN ('moderator', 'admin_server')))`;
+
+    db.query(sql, [idComentario, id_usuario, id_usuario], (err, result) => {
+        if (err || result.affectedRows === 0) return res.status(403).json({ message: "No se pudo eliminar" });
+        res.json({ message: "Comentario eliminado" });
+    });
+});
+
+// ==========================================
+// 📝 BORRADORES
+// ==========================================
+app.post('/api/borradores', (req, res) => {
+    const { autor, titulo, precio, estado, municipio, categoria, condicion, descripcion } = req.body;
+
+    db.query('SELECT id FROM usuarios WHERE nombre = ?', [autor], (err, users) => {
+        if (err) return res.status(500).json({ message: "Error interno" });
+        if (users.length === 0) return res.status(404).json({ message: "Usuario no encontrado" });
+
+        const sql = `INSERT INTO borradores (usuario_id, titulo, precio, estado_republica, municipio, categoria, condicion, descripcion) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+        db.query(sql, [users[0].id, titulo || '', parseFloat(precio) || 0, estado, municipio, categoria, condicion, descripcion || ''], (err, result) => {
+            if (err) {
+                console.error("❌ Error SQL al guardar borrador:", err);
+                return res.status(500).json({ message: "Error al guardar" });
+            }
+            res.status(201).json({ message: "Borrador guardado", id: result.insertId });
+        });
+    });
+});
+
+app.get('/api/borradores/usuario/:nombre', (req, res) => {
+    db.query('SELECT b.* FROM borradores b JOIN usuarios u ON b.usuario_id = u.id WHERE u.nombre = ? ORDER BY b.id DESC', [req.params.nombre], (err, results) => {
+        if (err) return res.status(500).json({ message: "Error al obtener los borradores" });
+        res.json(results);
+    });
+});
+
+app.delete('/api/borradores/:id', (req, res) => {
+    db.query('DELETE FROM borradores WHERE id = ?', [req.params.id], (err, result) => {
+        if (err) return res.status(500).json({ message: "Error al eliminar" });
+        if (result.affectedRows === 0) return res.status(404).json({ message: "Borrador no encontrado" });
+        res.json({ message: "Borrador eliminado" });
+    });
+});
+
 // ==========================================
 // 🛡️ PANEL DE ADMIN - CORREGIDO
 // ==========================================
@@ -605,6 +697,16 @@ app.post('/api/admin/promover-moderador', (req, res) => {
     });
 });
 
+app.post('/track-online', (req, res) => {
+    if (req.body.nombre) rastroUsuarios[req.body.nombre] = Date.now();
+    res.sendStatus(200);
+});
+
+app.get('/admin-full-stats', (req, res) => {
+    const conectados = Object.values(rastroUsuarios).filter(t => Date.now() - t < 20000).length;
+    res.json({ conectados, eventos: logEventos });
+});
+
 app.get('/api/admin/conectados', (req, res) => res.json({ conectados: io.engine.clientsCount }));
 
 // ==========================================
@@ -623,8 +725,6 @@ http.listen(PORT, '0.0.0.0', () => {
     🚀 SERVIDOR AGORA INICIADO
     --------------------------------------------
     👉 Local: http://localhost:${PORT}
-    👉 Admin Servidor: admin@servidor.com / root123
-    👉 Moderador: mod@agora.com / mod123
     👉 Monitor de actividad activo...
     💬 Sistema de Chat conectado
     --------------------------------------------`);

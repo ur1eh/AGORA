@@ -195,10 +195,10 @@ function togglePassword(inputId, button) {
 
     if (passwordInput.type === 'password') {
         passwordInput.type = 'text';
-        button.textContent = '🙈';
+        button.textContent = 'Ocultar';
     } else {
         passwordInput.type = 'password';
-        button.textContent = '👁️';
+        button.textContent = 'Mostrar';
     }
 }
 

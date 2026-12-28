@@ -4,16 +4,11 @@ Plataforma web de compraventa de productos nuevos y usados que conecta a persona
 
 > **Sobre esta versión.** ÁGORA nació como mi segundo proyecto universitario, hecho en equipo. Este repositorio es mi versión personal, que mejoro y mantengo por mi cuenta ([@ur1eh](https://github.com/ur1eh)). La entrega original del equipo se conserva en el tag [`v1.0-equipo`](https://github.com/ur1eh/AGORA/tree/v1.0-equipo).
 
-## Vista previa
+![Muro de publicaciones de ÁGORA](capturas/muro.jpg)
 
-### Pantalla principal
-<img alt="Pantalla principal de ÁGORA" width="1582" height="765" src="https://github.com/user-attachments/assets/041ff126-66e1-44e5-accd-a2a0e38334e8" />
-
-### Inicio de sesión
-<img alt="Inicio de sesión de ÁGORA" width="1596" height="765" src="https://github.com/user-attachments/assets/894442c3-5077-4b1b-be95-af468939f5c0" />
-
-### Panel de administración
-<img alt="Panel de administración de ÁGORA" width="1570" height="765" src="https://github.com/user-attachments/assets/fe06c6a4-32e2-4e85-9bcc-ab61facee112" />
+| Publicación y comentarios | Inicio de sesión | Administración |
+| --- | --- | --- |
+| ![Publicación abierta con sus comentarios](capturas/publicacion.jpg) | ![Pantalla de inicio de sesión](capturas/login.jpg) | ![Panel de administración](capturas/admin.jpg) |
 
 ## Qué incluye
 
@@ -28,14 +23,27 @@ HTML, CSS y JavaScript en el frontend; Node.js, Express y Socket.IO en el servid
 
 ## Ejecutarlo desde el código
 
-Necesitas Node.js y MySQL con una base de datos llamada `agora_db`. El esquema de la base todavía no está en el repositorio.
+Necesitas Node.js y MySQL en `localhost:3306`, con el usuario `root` sin contraseña.
 
 ```bash
 git clone https://github.com/ur1eh/AGORA.git
-cd AGORA/Login
+cd AGORA
+mysql -u root < base-de-datos/agora.sql
+mysql --default-character-set=utf8mb4 -u root < base-de-datos/demo.sql   # opcional: datos de ejemplo
+cd Login
 npm install
 npm start
 ```
+
+Abre <http://localhost:3000>. Con los datos de ejemplo puedes entrar como:
+
+| Rol | Correo | Contraseña |
+| --- | --- | --- |
+| Usuario | `mariana@example.com` | `Demo123!` |
+| Moderador | `mod@agora.com` | `mod123` |
+| Administrador | `admin@servidor.com` | `root123` |
+
+Son cuentas públicas de prueba: no cargues `demo.sql` en un servidor abierto a internet.
 
 Para enviar correos de recuperación, crea `Login/.env` y arranca con `node --env-file=.env server.js`:
 
@@ -43,6 +51,14 @@ Para enviar correos de recuperación, crea `Login/.env` y arranca con `node --en
 GMAIL_USER=tu-correo
 GMAIL_APP_PASSWORD=tu-contraseña-de-aplicación
 ```
+
+## Qué cambia respecto a la versión del equipo
+
+- Diseño nuevo en todas las pantallas, adaptado a celular, con ilustración propia a partir del logo.
+- Esquema de la base de datos y datos de ejemplo incluidos.
+- Vuelven a funcionar el inicio de sesión, los comentarios, los borradores y la actividad del panel.
+- El buscador encuentra publicaciones y vendedores.
+- Fuera del repositorio las dependencias y las credenciales.
 
 ## Créditos
 
