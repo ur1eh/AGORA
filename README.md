@@ -68,6 +68,6 @@ Con el servidor encendido y los datos de ejemplo cargados, `npm test` (dentro de
 
 ## Créditos
 
-**Versión original (2026), en equipo:** [@Esteffz](https://github.com/Esteffz) (Estefanía Radillo Domínguez), [@kolivera2](https://github.com/kolivera2) (Kevin Orlando Olivera López), [@4NGEL3MANUEL](https://github.com/4NGEL3MANUEL) (Angel Emanuel Arres Naranjo) y [@ur1eh](https://github.com/ur1eh) (Uriel Dominyk Ramirez Larios). Repositorio original: [ur1eh/Proyecto_Integrador-AGORA](https://github.com/ur1eh/Proyecto_Integrador-AGORA).
+**Versión original (2026), en equipo:** [@Esteffz](https://github.com/Esteffz) (Estefanía Radillo Domínguez), [@kolivera2](https://github.com/kolivera2) (Kevin Orlando Olivera López), [@4NGEL3MANUEL](https://github.com/4NGEL3MANUEL) (Angel Emanuel Arres Naranjo) y [@ur1eh](https://github.com/ur1eh) (Uriel Dominyk Ramirez Larios). Su entrega se conserva en el tag [`v1.0-equipo`](https://github.com/ur1eh/AGORA/tree/v1.0-equipo).
 
 **Mejoras de esta versión:** [@ur1eh](https://github.com/ur1eh).
