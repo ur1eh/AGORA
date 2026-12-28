@@ -66,8 +66,17 @@ GMAIL_APP_PASSWORD=tu-contraseña-de-aplicación
 
 Con el servidor encendido y los datos de ejemplo cargados, `npm test` (dentro de `Login`) comprueba los permisos, las sesiones y la privacidad del chat.
 
+## Quién hizo qué en la versión del equipo
+
+<p align="center">
+  <img src="capturas/commits.svg" width="400" alt="Commits de la versión del equipo: Uriel 32 (80%), Estefanía 6 (15%), Kevin y Ángel 2 (5%)">
+  <img src="capturas/modulos.svg" width="400" alt="Código por módulo: Uriel hizo todo el muro, los estilos, la administración y los perfiles, el 93% del chat, el 73% del acceso y registro, el 61% del servidor y el 7% de la recuperación de contraseña; el resto es de Estefanía">
+</p>
+
+<sub>Datos del historial de Git en el tag `v1.0-equipo`. Muestran quién subió cada cambio, no el trabajo fuera del código. El primer prototipo del chat, de Estefanía, no entra en la segunda gráfica.</sub>
+
 ## Créditos
 
-**Versión original (2026), en equipo:** [@Esteffz](https://github.com/Esteffz) (Estefanía Radillo Domínguez), [@kolivera2](https://github.com/kolivera2) (Kevin Orlando Olivera López), [@4NGEL3MANUEL](https://github.com/4NGEL3MANUEL) (Angel Emanuel Arres Naranjo) y [@ur1eh](https://github.com/ur1eh) (Uriel Dominyk Ramirez Larios). Su entrega se conserva en el tag [`v1.0-equipo`](https://github.com/ur1eh/AGORA/tree/v1.0-equipo).
+**Versión original (2026), en equipo:** [@Esteffz](https://github.com/Esteffz) (Estefanía Radillo Domínguez), [@kolivera2](https://github.com/kolivera2) (Kevin Orlando Olivera López), [@4NGEL3MANUEL](https://github.com/4NGEL3MANUEL) (Angel Emanuel Arres Naranjo) y [@ur1eh](https://github.com/ur1eh) (Uriel Dominyk Ramirez Larios). Mi parte fue la mayor del código: el muro, los perfiles, los comentarios, los borradores, el panel de administración, los estilos y gran parte del servidor. Estefanía hizo el primer prototipo del chat, la validación de contraseñas y la recuperación por correo. La entrega se conserva en el tag [`v1.0-equipo`](https://github.com/ur1eh/AGORA/tree/v1.0-equipo).
 
 **Mejoras de esta versión:** [@ur1eh](https://github.com/ur1eh).
