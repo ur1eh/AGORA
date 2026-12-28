@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="330" viewBox="0 0 400 330" role="img" aria-labelledby="t d">
+<title id="t">Antes: con el equipo</title>
+<desc id="d">Uriel: 5,063 líneas · 93%; Estefanía: 367 líneas · 7%</desc>
+<style>
+text { font: 400 13px 'Segoe UI', Ubuntu, 'Helvetica Neue', sans-serif; fill: #EAF0F5 }
+.h { font-size: 18px; font-weight: 600; fill: #A9C6DE }
+.s { font-size: 12px; fill: #AEBDCA }
+.b { font-weight: 600 }
+.n { font-size: 38px; font-weight: 700 }
+.barra { transform-box: fill-box; transform-origin: left; animation: crecer .9s cubic-bezier(.2,.8,.2,1) backwards }
+.arco { animation: dibujar 1.1s cubic-bezier(.3,.7,.2,1) backwards }
+@keyframes crecer { from { transform: scaleX(0) } }
+@keyframes dibujar { from { stroke-dasharray: 0 1000 } }
+@media (prefers-reduced-motion: reduce) { .barra, .arco { animation: none } }
+</style>
+<rect width="400" height="330" rx="12" fill="#1C2935"/>
+<text class="h" x="24" y="36">Antes: con el equipo</text>
+<text class="s" x="24" y="56">Líneas de código de la entrega en equipo</text>
+<circle class="arco" style="animation-delay:0.00s" cx="118" cy="190" r="74" fill="none" stroke="#4E8FC4" stroke-width="22" stroke-dasharray="430.5 465.0" stroke-dashoffset="0.0" transform="rotate(-90 118 190)"/>
+<circle cx="234" cy="154" r="5" fill="#4E8FC4"/><text class="b" x="248" y="159">Uriel</text><text class="s" x="248" y="176">5,063 líneas · 93%</text>
+<circle class="arco" style="animation-delay:0.15s" cx="118" cy="190" r="74" fill="none" stroke="#F2643D" stroke-width="22" stroke-dasharray="28.4 465.0" stroke-dashoffset="-433.5" transform="rotate(-90 118 190)"/>
+<circle cx="234" cy="202" r="5" fill="#F2643D"/><text class="b" x="248" y="207">Estefanía</text><text class="s" x="248" y="224">367 líneas · 7%</text>
+<text class="n" x="118" y="198" text-anchor="middle">93%</text><text class="s" x="118" y="218" text-anchor="middle">Uriel</text>
+</svg>

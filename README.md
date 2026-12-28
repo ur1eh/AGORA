@@ -77,6 +77,17 @@ Las cuentas de prueba se eligen con un clic. No hay registro ni correos, las fot
 
 Con el servidor encendido y los datos de ejemplo cargados, `npm test` (dentro de `Login`) comprueba los permisos, las sesiones, el límite de intentos y la privacidad del chat.
 
+## Antes y después
+
+<p align="center">
+  <img src="capturas/antes.svg" width="400" alt="Antes, con el equipo: Uriel 5,063 líneas (93%), Estefanía 367 (7%)">
+  <img src="capturas/despues.svg" width="400" alt="Después, mi versión: Uriel 4,217 líneas (97%), Estefanía 146 (3%)">
+</p>
+
+Cerca del 34% del código actual lo escribí después de la entrega en equipo.
+
+<sub>Líneas de código según el historial de Git: a la izquierda, el tag `v1.0-equipo`; a la derecha, mi versión al 28 de diciembre de 2026. Muestran quién escribió cada línea, no el trabajo fuera del código.</sub>
+
 ## Quién hizo qué en la versión del equipo
 
 <p align="center">
