@@ -1,75 +1,51 @@
-# 🛒 Proyecto Integrador - ÁGORA  
-### 👥 Equipo 6
+# ÁGORA
 
-Desarrollo de una plataforma web de **compraventa de productos nuevos o usados**, enfocada en conectar usuarios según su **Estado y Municipio**, permitiendo realizar compras y ventas de forma local de manera sencilla y eficiente.  
+Plataforma web de compraventa de productos nuevos y usados que conecta a personas del mismo estado y municipio.
 
-El proyecto fue desarrollado en **Visual Studio Code** utilizando principalmente **JavaScript, HTML y CSS**.
+> **Sobre esta versión.** ÁGORA nació como mi segundo proyecto universitario, hecho en equipo. Este repositorio es mi versión personal, que mejoro y mantengo por mi cuenta ([@ur1eh](https://github.com/ur1eh)). La entrega original del equipo se conserva en el tag [`v1.0-equipo`](https://github.com/ur1eh/AGORA/tree/v1.0-equipo).
 
----
+## Vista previa
 
-## 📸 Vista Previa  
+### Pantalla principal
+<img alt="Pantalla principal de ÁGORA" width="1582" height="765" src="https://github.com/user-attachments/assets/041ff126-66e1-44e5-accd-a2a0e38334e8" />
 
-### 🏠 Pantalla Principal
-<img width="1582" height="765" src="https://github.com/user-attachments/assets/041ff126-66e1-44e5-accd-a2a0e38334e8" />
+### Inicio de sesión
+<img alt="Inicio de sesión de ÁGORA" width="1596" height="765" src="https://github.com/user-attachments/assets/894442c3-5077-4b1b-be95-af468939f5c0" />
 
-### 🔐 Pantalla Login
-<img width="1596" height="765" src="https://github.com/user-attachments/assets/894442c3-5077-4b1b-be95-af468939f5c0" />
+### Panel de administración
+<img alt="Panel de administración de ÁGORA" width="1570" height="765" src="https://github.com/user-attachments/assets/fe06c6a4-32e2-4e85-9bcc-ab61facee112" />
 
-### ⚙️ Panel de Administración
-<img width="1570" height="765" src="https://github.com/user-attachments/assets/fe06c6a4-32e2-4e85-9bcc-ab61facee112" />
+## Qué incluye
 
----
+- Publicaciones con fotos, precio, categoría y ubicación.
+- Chat y perfiles de usuario.
+- Panel de administración para aprobar usuarios y publicaciones.
+- Recuperación de contraseña por correo.
 
-## ✨ Características Principales  
+## Tecnologías
 
-- ✅ **Interfaz intuitiva:** Fácil de usar tanto en web como en dispositivos móviles  
-- ✅ **Experiencia fluida:** Ideal para compradores y vendedores (publicaciones y chat)  
-- ✅ **Enfoque local:** Acceso rápido a productos dentro de la misma localidad  
+HTML, CSS y JavaScript en el frontend; Node.js, Express y Socket.IO en el servidor; MySQL como base de datos.
 
----
+## Ejecutarlo desde el código
 
-## 🛠 Tecnologías Utilizadas  
+Necesitas Node.js y MySQL con una base de datos llamada `agora_db`. El esquema de la base todavía no está en el repositorio.
 
-- 💻 **Lenguajes:** HTML, CSS3, JavaScript  
-- ⚙️ **Entorno:** Node.js  
-- 📦 **Frontend:** Vanilla JS  
-- 🔧 **Backend:** Express.js, Multer  
-- 🗄 **Base de Datos:** phpMyAdmin  
-- 🔌 **Herramientas:** npm, Fetch API, LocalStorage  
+```bash
+git clone https://github.com/ur1eh/AGORA.git
+cd AGORA/Login
+npm install
+npm start
+```
 
----
+Para enviar correos de recuperación, crea `Login/.env` y arranca con `node --env-file=.env server.js`:
 
-## 🚀 Tecnologías (Visual)
+```
+GMAIL_USER=tu-correo
+GMAIL_APP_PASSWORD=tu-contraseña-de-aplicación
+```
 
-<p align="center">
-  <img src="https://skillicons.dev/icons?i=html,css,js,nodejs,express" />
-</p>
+## Créditos
 
----
+**Versión original (2026), en equipo:** [@Esteffz](https://github.com/Esteffz) (Estefanía Radillo Domínguez), [@kolivera2](https://github.com/kolivera2) (Kevin Orlando Olivera López), [@4NGEL3MANUEL](https://github.com/4NGEL3MANUEL) (Angel Emanuel Arres Naranjo) y [@ur1eh](https://github.com/ur1eh) (Uriel Dominyk Ramirez Larios). Repositorio original: [ur1eh/Proyecto_Integrador-AGORA](https://github.com/ur1eh/Proyecto_Integrador-AGORA).
 
-## 📬 Contacto  
--**Ramirez Larios Uriel Dominyk**
-[![GitHub](https://img.shields.io/badge/GitHub-Perfil-black?style=for-the-badge&logo=github)](https://github.com/Elurielll)
-
--**Estefanía Radillo Domínguez**
-[![GitHub](https://img.shields.io/badge/GitHub-Perfil-black?style=for-the-badge&logo=github)](https://github.com/Esteffz)
-
--**Kevin Orlando Olivera López**
-[![GitHub](https://img.shields.io/badge/GitHub-Perfil-black?style=for-the-badge&logo=github)](https://github.com/kolivera2)
-
--**Arres Naranjo Angel Emanuel**
-[![GitHub](https://img.shields.io/badge/GitHub-Perfil-black?style=for-the-badge&logo=github)](https://github.com/4NGEL3MANUEL)
-
-
----
-
-## ⭐ Apoya el proyecto  
-
-Si te gusta este proyecto, no olvides darle una estrella en GitHub ⭐  
-
----
-
-<p align="center">
-  Hecho con ❤️ por Equipo 6 <br>
-  <strong>Proyecto ÁGORA 🛒</strong>
-</p>
+**Mejoras de esta versión:** [@ur1eh](https://github.com/ur1eh).
