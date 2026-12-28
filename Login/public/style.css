@@ -87,9 +87,16 @@ label { font-weight: 600; font-size: .9rem; }
 .password-wrapper input { padding-right: 88px; }
 .password-wrapper button { position: absolute; right: 6px; top: 6px; height: 34px; padding: 0 12px; border-radius: 8px; font-weight: 600; font-size: .85rem; color: var(--azul); }
 .password-wrapper button:hover { background: var(--azul-claro); }
+.demo-cuentas { display: grid; gap: 10px; margin-bottom: 20px; padding: 14px; border-radius: 12px; background: var(--azul-claro); }
+.demo-cuentas[hidden] { display: none; }
+.demo-cuentas div { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-cuentas button { min-height: 40px; padding: 0 14px; border-radius: 8px; background: var(--azul); color: #fff; font-weight: 600; }
+.demo-cuentas button:hover { background: var(--azul-noche); }
+.demo-cuentas small { color: var(--tinta); }
 .form .btn { margin-top: 6px; }
 .enlace { color: var(--azul); font-weight: 600; text-underline-offset: 3px; }
 .account { text-align: center; margin: 18px 0; color: var(--gris); }
+.account[hidden] + .btn { margin-top: 18px; }
 .olvide { display: block; text-align: right; margin: -6px 0 14px; font-size: .9rem; }
 
 @media (max-width: 860px) {

@@ -116,6 +116,22 @@ loginForm.addEventListener('submit', async (e) => {
 });
 
 
+// Demo pública: cuentas de prueba a un clic, sin registro ni recuperación
+fetch('/api/demo').then(res => res.json()).then(({ demo }) => {
+    if (!demo) return;
+    document.getElementById('demo-cuentas').hidden = false;
+    document.getElementById('cuenta-nueva').hidden = true;
+    document.getElementById('forgot-password').style.display = 'none';
+}).catch(() => {});
+
+document.getElementById('demo-cuentas').addEventListener('click', e => {
+    const { correo, clave } = e.target.dataset;
+    if (!correo) return;
+    document.getElementById('email').value = correo;
+    document.getElementById('password').value = clave;
+    loginForm.requestSubmit();
+});
+
 // 2. REGISTRO
 registerForm.addEventListener('submit', async (e) => {
     e.preventDefault();

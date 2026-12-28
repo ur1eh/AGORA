@@ -1,0 +1,8 @@
+# Demo en línea en Render, plan gratuito
+services:
+  - type: web
+    name: agora-ur1eh
+    runtime: docker
+    plan: free
+    region: ohio
+    healthCheckPath: /api/demo

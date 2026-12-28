@@ -12,6 +12,10 @@ const app = express();
 const http = require('http').Server(app);
 const io = require('socket.io')(http);
 
+// Demo pública (Dockerfile): cuentas compartidas, sin registro, sin correos y sin guardar fotos de visitantes
+const DEMO = process.env.DEMO === '1';
+app.set('trust proxy', DEMO ? 1 : 'loopback');
+
 // ==============================
 // 🗄️ BASE DE DATOS
 // ==============================
@@ -46,7 +50,7 @@ const transporter = nodemailer.createTransport({
 // ==============================
 // 🔐 SESIÓN Y PERMISOS
 // ==============================
-// shortcut: sesiones en memoria, se pierden al reiniciar; usar un almacén en MySQL al desplegar
+// shortcut: sesiones en memoria, se pierden al reiniciar; usar un almacén en MySQL si los datos dejan de ser de prueba
 const sesion = session({
     name: 'agora.sid',
     secret: crypto.randomBytes(32).toString('hex'),
@@ -96,7 +100,8 @@ const upload = multer({
         filename: (req, file, cb) => cb(null, crypto.randomUUID() + EXTENSIONES[file.mimetype])
     }),
     fileFilter: (req, file, cb) => {
-        if (EXTENSIONES[file.mimetype]) cb(null, true);
+        if (DEMO) cb(null, false);
+        else if (EXTENSIONES[file.mimetype]) cb(null, true);
         else cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', file.fieldname));
     },
     limits: { fileSize: 5 * 1024 * 1024 }
@@ -108,6 +113,7 @@ const rutasDe = archivos => (archivos || []).map(f => `/uploads/${f.filename}`);
 const leerFotos = fotos => JSON.parse(fotos || '[]');
 
 function eliminarArchivos(rutas) {
+    if (DEMO) return; // las fotos de ejemplo se reutilizan en cada reinicio
     rutas.forEach(ruta => {
         const nombre = path.basename(ruta);
         fs.unlink(path.join(uploadDir, nombre), err => {
@@ -129,9 +135,30 @@ function registrarEvento(usuario, rol, accion, detalles = "") {
 // ==============================
 // 👤 CUENTAS
 // ==============================
+const noEnDemo = (req, res, next) => {
+    if (DEMO) return res.status(403).json({ success: false, message: "Esto está desactivado en la demo. Entra con una cuenta de prueba." });
+    next();
+};
+
+// 10 intentos por IP cada 15 minutos; entrar bien no gasta intento
+// shortcut: se cuentan en memoria; pasarlos a la base de datos si hay más de un servidor
+const intentos = new Map();
+const limitarIntentos = (req, res, next) => {
+    const ahora = Date.now();
+    for (const [ip, i] of intentos) if (i.vence < ahora) intentos.delete(ip);
+    const intento = intentos.get(req.ip) || { usados: 0, vence: ahora + 15 * 60 * 1000 };
+    if (intento.usados >= 10) return res.status(429).json({ success: false, message: "Demasiados intentos. Espera 15 minutos." });
+    intento.usados++;
+    intentos.set(req.ip, intento);
+    if (req.path === '/login') res.on('finish', () => { if (res.statusCode === 200) intento.usados--; });
+    next();
+};
+
+app.get('/api/demo', (req, res) => res.json({ demo: DEMO }));
+
 const FORMATO_CONTRASENA = /^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*#?&._-])[A-Za-z\d@$!%*#?&._-]{8,12}$/;
 
-app.post('/register', async (req, res) => {
+app.post('/register', noEnDemo, limitarIntentos, async (req, res) => {
     const { password_reg } = req.body;
     const nombre = String(req.body.fullname || '').trim();
     const correo = String(req.body.email_reg || '').trim();
@@ -149,7 +176,7 @@ app.post('/register', async (req, res) => {
     res.json({ message: "Solicitud de registro enviada con éxito." });
 });
 
-app.post('/login', async (req, res) => {
+app.post('/login', limitarIntentos, async (req, res) => {
     const { email, password } = req.body;
     const [u] = await consulta('SELECT * FROM usuarios WHERE correo = ?', [email]);
 
@@ -174,7 +201,7 @@ app.get('/api/sesion', requiereSesion, (req, res) => {
     res.json({ id, nombre, role: rol });
 });
 
-app.post('/recover-password', async (req, res) => {
+app.post('/recover-password', noEnDemo, limitarIntentos, async (req, res) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ success: false, message: "Correo vacío" });
 
@@ -236,7 +263,7 @@ app.post('/api/actualizar-perfil', requiereSesion, async (req, res) => {
 });
 
 app.post('/api/actualizar-foto-perfil', requiereSesion, upload.single('fotoPerfil'), async (req, res) => {
-    if (!req.file) return res.status(400).json({ message: "Falta la foto" });
+    if (!req.file) return res.status(400).json({ message: DEMO ? "En la demo no se guardan fotos." : "Falta la foto" });
     const [nuevaRuta] = rutasDe([req.file]);
     await consulta('UPDATE usuarios SET foto_perfil = ? WHERE id = ?', [nuevaRuta, req.usuario.id]);
     res.json({ message: "Foto actualizada", nuevaRuta });
@@ -500,5 +527,5 @@ app.use((err, req, res, next) => {
     res.status(500).json({ message: "Error en el servidor" });
 });
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 http.listen(PORT, '0.0.0.0', () => console.log(`🚀 ÁGORA en http://localhost:${PORT}`));

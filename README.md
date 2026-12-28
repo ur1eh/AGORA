@@ -43,7 +43,7 @@ Abre <http://localhost:3000>. Con los datos de ejemplo puedes entrar como:
 | Moderador | `mod@agora.com` | `mod123` |
 | Administrador | `admin@servidor.com` | `root123` |
 
-Son cuentas públicas de prueba: no cargues `demo.sql` en un servidor abierto a internet.
+Son cuentas públicas de prueba: en un servidor abierto a internet úsalas solo con el modo demo.
 
 Para enviar correos de recuperación, crea `Login/.env` y arranca con `node --env-file=.env server.js`:
 
@@ -52,19 +52,30 @@ GMAIL_USER=tu-correo
 GMAIL_APP_PASSWORD=tu-contraseña-de-aplicación
 ```
 
+### Modo demo con Docker
+
+Levanta la app y su base de datos juntas, sin instalar Node.js ni MySQL:
+
+```bash
+docker build -t agora .
+docker run --rm --init -p 3000:3000 agora
+```
+
+Las cuentas de prueba se eligen con un clic. No hay registro ni correos, las fotos que se suben no se guardan y los datos vuelven a su estado inicial al arrancar y cada 6 horas.
+
 ## Qué cambia respecto a la versión del equipo
 
 - Diseño nuevo en todas las pantallas, adaptado a celular, con ilustración propia a partir del logo.
 - Esquema de la base de datos y datos de ejemplo incluidos.
 - Vuelven a funcionar el inicio de sesión, los comentarios, los borradores y la actividad del panel.
 - El buscador encuentra publicaciones y vendedores.
-- Seguridad: sesiones en el servidor, contraseñas cifradas con scrypt y permisos por rol en cada ruta.
+- Seguridad: sesiones en el servidor, contraseñas cifradas con scrypt, permisos por rol en cada ruta y límite de intentos al iniciar sesión.
 - El chat es privado y guarda el historial; antes cada mensaje llegaba a todos.
 - Fuera del repositorio las dependencias, las credenciales y las fotos personales.
 
 ## Pruebas
 
-Con el servidor encendido y los datos de ejemplo cargados, `npm test` (dentro de `Login`) comprueba los permisos, las sesiones y la privacidad del chat.
+Con el servidor encendido y los datos de ejemplo cargados, `npm test` (dentro de `Login`) comprueba los permisos, las sesiones, el límite de intentos y la privacidad del chat.
 
 ## Quién hizo qué en la versión del equipo
 

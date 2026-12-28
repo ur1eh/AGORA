@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { io } = require('socket.io-client');
-const URL_BASE = 'http://localhost:3000';
+const URL_BASE = process.env.URL_BASE || 'http://localhost:3000';
 
 async function entrar(email, password) {
     const res = await pedir('', '/login', { email, password });
@@ -79,4 +79,16 @@ test('el chat solo llega a su destinatario', async () => {
     } finally {
         [...sockets, anonimo].forEach(s => s.close());
     }
+});
+
+test('limita los intentos fallidos de inicio de sesión', async () => {
+    // IP inventada (el servidor local confía en este encabezado) para no bloquear a las demás pruebas
+    const ip = `198.51.100.${Math.floor(Math.random() * 255)}`;
+    const intentar = password => fetch(URL_BASE + '/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+        body: JSON.stringify({ email: 'lucia@example.com', password })
+    }).then(res => res.status);
+    assert.equal(await intentar('Demo123!'), 200);
+    for (let i = 0; i < 10; i++) assert.equal(await intentar('mala'), 401);
+    assert.equal(await intentar('Demo123!'), 429);
 });

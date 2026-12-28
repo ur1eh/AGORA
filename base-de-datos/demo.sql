@@ -1,4 +1,4 @@
--- Datos de ejemplo para desarrollo local. NO usar en un servidor público: las contraseñas son conocidas.
+-- Datos de ejemplo para desarrollo local. Las contraseñas son conocidas: en un servidor público, usar solo con DEMO=1 (ver Dockerfile).
 -- Uso (después de agora.sql, con la base vacía): mysql --default-character-set=utf8mb4 -u root < base-de-datos/demo.sql
 
 USE agora_db;

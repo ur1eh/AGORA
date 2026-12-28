@@ -20,6 +20,17 @@
                 <h2>Bienvenido</h2>
                 <p>Entra para comprar, vender y chatear.</p>
 
+                <div class="demo-cuentas" id="demo-cuentas" hidden>
+                    <strong>Demo: entra con un clic</strong>
+                    <div>
+                        <button type="button" data-correo="mariana@example.com" data-clave="Demo123!">Mariana</button>
+                        <button type="button" data-correo="diego@example.com" data-clave="Demo123!">Diego</button>
+                        <button type="button" data-correo="mod@agora.com" data-clave="mod123">Moderador</button>
+                        <button type="button" data-correo="admin@servidor.com" data-clave="root123">Administrador</button>
+                    </div>
+                    <small>Las cuentas son compartidas: no escribas datos personales. Todo se reinicia solo y las fotos que subas no se guardan.</small>
+                </div>
+
                 <div class="input">
                     <label for="email">Correo</label>
                     <input type="email" name="email" id="email" placeholder="ejemplo@correo.com" autocomplete="email" required>
@@ -35,7 +46,7 @@
 
                 <a href="#" id="forgot-password" class="enlace olvide">¿Olvidaste tu contraseña?</a>
                 <button type="submit" class="btn btn-principal btn-ancho">Iniciar sesión</button>
-                <p class="account">¿No tienes una cuenta? <a href="#" id="sign-up" class="enlace">Regístrate</a></p>
+                <p class="account" id="cuenta-nueva">¿No tienes una cuenta? <a href="#" id="sign-up" class="enlace">Regístrate</a></p>
                 <button type="button" id="btn-visitante" class="btn btn-suave btn-ancho" onclick="cerrarSesion('/publicaciones.html')">Entrar como visitante</button>
             </form>
 

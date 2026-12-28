@@ -1,0 +1,7 @@
+**/node_modules
+**/.env
+.git
+capturas
+Login/*.php
+Login/server
+Login/chat-pagina
