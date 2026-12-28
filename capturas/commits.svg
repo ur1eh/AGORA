@@ -2,9 +2,9 @@
 <title id="t">Commits</title>
 <desc id="d">Uriel: 32 commits, 80%; Estefanía: 6 commits, 15%; Kevin y Ángel: 2 commits, 5%</desc>
 <style>
-text { font: 400 13px 'Segoe UI', Ubuntu, 'Helvetica Neue', sans-serif; fill: #E6EEFF }
-.h { font-size: 18px; font-weight: 600; fill: #8FB3FF }
-.s { font-size: 12px; fill: #A9BBD9 }
+text { font: 400 13px 'Segoe UI', Ubuntu, 'Helvetica Neue', sans-serif; fill: #EAF0F5 }
+.h { font-size: 18px; font-weight: 600; fill: #A9C6DE }
+.s { font-size: 12px; fill: #AEBDCA }
 .b { font-weight: 600 }
 .n { font-size: 38px; font-weight: 700 }
 .barra { transform-box: fill-box; transform-origin: left; animation: crecer .9s cubic-bezier(.2,.8,.2,1) backwards }
@@ -13,14 +13,14 @@ text { font: 400 13px 'Segoe UI', Ubuntu, 'Helvetica Neue', sans-serif; fill: #E
 @keyframes dibujar { from { stroke-dasharray: 0 1000 } }
 @media (prefers-reduced-motion: reduce) { .barra, .arco { animation: none } }
 </style>
-<rect width="400" height="330" rx="12" fill="#0D1B33"/>
+<rect width="400" height="330" rx="12" fill="#1C2935"/>
 <text class="h" x="24" y="36">Commits</text>
 <text class="s" x="24" y="56">40 en la versión del equipo, sin contar merges</text>
-<circle class="arco" style="animation-delay:0.00s" cx="118" cy="190" r="74" fill="none" stroke="#4169E1" stroke-width="22" stroke-dasharray="369.0 465.0" stroke-dashoffset="0.0" transform="rotate(-90 118 190)"/>
-<circle cx="234" cy="135" r="5" fill="#4169E1"/><text class="b" x="248" y="140">Uriel</text><text class="s" x="248" y="158">32 commits · 80%</text>
+<circle class="arco" style="animation-delay:0.00s" cx="118" cy="190" r="74" fill="none" stroke="#4E8FC4" stroke-width="22" stroke-dasharray="369.0 465.0" stroke-dashoffset="0.0" transform="rotate(-90 118 190)"/>
+<circle cx="234" cy="135" r="5" fill="#4E8FC4"/><text class="b" x="248" y="140">Uriel</text><text class="s" x="248" y="158">32 commits · 80%</text>
 <circle class="arco" style="animation-delay:0.15s" cx="118" cy="190" r="74" fill="none" stroke="#F2643D" stroke-width="22" stroke-dasharray="66.7 465.0" stroke-dashoffset="-372.0" transform="rotate(-90 118 190)"/>
 <circle cx="234" cy="183" r="5" fill="#F2643D"/><text class="b" x="248" y="188">Estefanía</text><text class="s" x="248" y="206">6 commits · 15%</text>
-<circle class="arco" style="animation-delay:0.30s" cx="118" cy="190" r="74" fill="none" stroke="#8296B5" stroke-width="22" stroke-dasharray="20.2 465.0" stroke-dashoffset="-441.7" transform="rotate(-90 118 190)"/>
-<circle cx="234" cy="231" r="5" fill="#8296B5"/><text class="b" x="248" y="236">Kevin y Ángel</text><text class="s" x="248" y="254">2 commits · 5%</text>
+<circle class="arco" style="animation-delay:0.30s" cx="118" cy="190" r="74" fill="none" stroke="#8595A3" stroke-width="22" stroke-dasharray="20.2 465.0" stroke-dashoffset="-441.7" transform="rotate(-90 118 190)"/>
+<circle cx="234" cy="231" r="5" fill="#8595A3"/><text class="b" x="248" y="236">Kevin y Ángel</text><text class="s" x="248" y="254">2 commits · 5%</text>
 <text class="n" x="118" y="198" text-anchor="middle">80%</text><text class="s" x="118" y="218" text-anchor="middle">Uriel</text>
 </svg>
