@@ -772,10 +772,11 @@ function actualizarVistaModal(post) {
     const tiempoPost = obtenerTiempoTranscurrido(post.fecha_publicacion);
     let htmlInfoPost = `
         <div class="ficha">
-            <div class="ficha-autor">
+            <button class="ficha-autor" data-nombre="${esc(post.autor)}" onclick="verPerfil(this.dataset.nombre)">
                 <span class="inicial">${esc(post.autor[0])}</span>
-                <div><strong>${esc(post.autor)} ${badgeModPost}</strong><small>${tiempoPost}</small></div>
-            </div>
+                <span><strong>${esc(post.autor)} ${badgeModPost}</strong><small>${tiempoPost}</small></span>
+                <span class="ver-perfil">${post.autor === obtenerNombreUsuario() ? 'Ver mi perfil' : 'Ver perfil'}</span>
+            </button>
             ${post.precio ? `<span class="card-precio">$${Number(post.precio).toLocaleString('en-US')}</span>` : ''}
             ${post.titulo ? `<h3>${esc(post.titulo)}</h3>` : ''}
             <p>${esc(post.texto)}</p>
@@ -826,8 +827,7 @@ function actualizarVistaModal(post) {
             contenedorInternoComentarios.innerHTML += `
                 <div class="comentario">
                     <div class="comentario-cabeza">
-                        <span class="inicial">${esc(c.autor[0])}</span>
-                        <strong>${esc(c.autor)} ${badgeModComentario}</strong>
+                        <button class="vendedor-nombre" data-nombre="${esc(c.autor)}" onclick="verPerfil(this.dataset.nombre)"><span class="inicial">${esc(c.autor[0])}</span>${esc(c.autor)} ${badgeModComentario}</button>
                         <small>${tiempoComentario}</small>
                         ${htmlAcciones}
                     </div>

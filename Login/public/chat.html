@@ -45,7 +45,7 @@
 
         async function cargarConversaciones() {
             const chats = await (await fetch('/api/chats')).json();
-            if (chats.length === 0) return aviso('Aún no tienes mensajes. Abre el perfil de un vendedor y toca Chatear.');
+            if (chats.length === 0) return aviso('Aún no tienes mensajes. Abre el perfil de un vendedor y toca Enviar mensaje.');
             chatWindow.innerHTML = chats.map(c => `
                 <a class="conversacion" href="chat.html?usuario=${encodeURIComponent(c.nombre)}">
                     <span class="inicial">${esc(c.nombre[0])}</span>

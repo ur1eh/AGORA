@@ -251,7 +251,10 @@ label { font-weight: 600; font-size: .9rem; }
 .ficha-autor, .comentario-cabeza { display: flex; align-items: center; gap: 10px; }
 .ficha-autor { margin: 0 48px 16px 0; }
 .ficha-autor small, .comentario-cabeza small { color: var(--gris); font-size: .85rem; }
-.ficha-autor div { display: grid; line-height: 1.3; }
+.ficha-autor div, .ficha-autor .inicial + span { display: grid; line-height: 1.3; }
+button.ficha-autor { text-align: left; }
+.ver-perfil { flex: none; margin-left: 6px; padding: 8px 14px; border-radius: 10px; background: var(--blanco); color: var(--azul); font-weight: 600; font-size: .9rem; }
+button.ficha-autor:hover .ver-perfil { background: var(--azul); color: #fff; }
 .ficha .card-precio { font-size: 2rem; }
 .ficha h3 { margin: 6px 0; font-size: 1.3rem; }
 .ficha p { white-space: pre-wrap; }
